@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>人事数据核对工作台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="logo" title="人事数据核对工作台">
+      <img src="logo.png" width="42" height="42" alt="人事数据核对工作台">
+    </div>
+    <nav class="nav-list">
+      <button class="nav-item active" data-page="home"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V21h-6v-6H9v6H3v-9.5z"/></svg></span><span>总览</span></button>
+      <button class="nav-item" data-page="attendance"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><span>考勤核对</span></button>
+      <button class="nav-item" data-page="table"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm0 5h18M9 9v11M15 9v11"/></svg></span><span>表格差异</span></button>
+      <button class="nav-item" data-page="split"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 6h7v5H4V6zm9 0h7v5h-7V6zM4 15h7v4H4v-4zm9 0h7v4h-7v-4z"/></svg></span><span>薪资拆分</span></button>
+      <button class="nav-item" data-page="funnel"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/></svg></span><span>入职漏斗</span></button>
+      <button class="nav-item" data-page="help"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-14a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6v2"/></svg></span><span>使用说明</span></button>
+    </nav>
+    <div class="rail-foot"><span class="dot"></span><span>本地运行</span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">工作台总览</h1>
+        <p id="pageSubtitle">三项核对任务，一个入口完成</p>
+      </div>
+      <div class="top-actions">
+        <span class="chip soft" id="privacyChip"><span class="dot"></span>数据仅在本机处理</span>
+        <button class="version-btn" id="versionText" title="点击检查更新">v1.0.0</button>
+      </div>
+    </header>
+
+    <div class="task-progress hidden" id="taskProgress" role="status" aria-live="polite">
+      <span class="tp-spinner" aria-hidden="true"></span>
+      <div class="tp-body">
+        <div class="tp-head">
+          <span class="tp-title" id="taskProgressTitle">正在处理…</span>
+          <span class="tp-percent" id="taskProgressPercent">0%</span>
+        </div>
+        <div class="tp-track"><i id="taskProgressBar"></i></div>
+        <div class="tp-sub" id="taskProgressText"></div>
+      </div>
+    </div>
+
+    <div class="update-banner hidden" id="updateBanner">
+      <span class="ub-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12 3.5v9.5m0 0 3.6-3.6M12 13l-3.6-3.6M4.5 17v1.8A1.7 1.7 0 0 0 6.2 20.5h11.6a1.7 1.7 0 0 0 1.7-1.7V17"/></svg>
+      </span>
+      <div class="ub-body">
+        <b id="ubTitle">发现新版本</b>
+        <span id="ubSub"></span>
+      </div>
+      <div class="ub-actions">
+        <button class="btn primary small" id="ubNow">立即更新</button>
+        <button class="btn text small" id="ubNotes">更新内容</button>
+        <button class="btn text small" id="ubLater">以后再说</button>
+      </div>
+      <div class="ub-progress hidden" id="ubProgressWrap"><i id="ubBar"></i></div>
+    </div>
+
+    <div class="content">
+      <!-- ============ 总览 ============ -->
+      <section class="page active" id="page-home">
+        <div class="hero card">
+          <div class="hero-text">
+            <div class="eyebrow">HR 数据核对工作台</div>
+            <h2>把每月重复的对账，压缩到几分钟</h2>
+            <p>考勤机与人工统计逐日比对、站点同步表与云文档差异核对、截图识别与入职率分析。全部离线运行，文件不会离开这台电脑。</p>
+            <div class="hero-actions">
+              <button class="btn primary" data-goto="attendance">开始考勤核对</button>
+              <button class="btn outlined" data-goto="funnel">识别一张截图</button>
+            </div>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="art-card c1"></div><div class="art-card c2"></div><div class="art-card c3"></div>
+          </div>
+        </div>
+        <div class="feature-grid">
+          <button class="feature card" data-goto="attendance">
+            <div class="feature-icon blue"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+            <h3>考勤差异核对</h3>
+            <p>按姓名与日期对齐，识别迟到、早退、未打卡、请假四类不一致，逐条给出两边原值。</p>
+            <span class="link">进入核对 →</span>
+          </button>
+          <button class="feature card" data-goto="table">
+            <div class="feature-icon teal"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm0 5h18M9 9v11M15 9v11"/></svg></div>
+            <h3>站点表 vs 云文档</h3>
+            <p>两份 xlsx / csv 按主键对齐，找出字段值不一致、单边多出的记录，可导出带标注的报告。</p>
+            <span class="link">进入比对 →</span>
+          </button>
+          <button class="feature card" data-goto="funnel">
+            <div class="feature-icon amber"><svg viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8L4 5z"/></svg></div>
+            <h3>截图识别与漏斗</h3>
+            <p>本地 OCR 读取报表截图，自动整理邀约 / 到面 / 入职，存快照并对比入职率变化。</p>
+            <span class="link">进入识别 →</span>
+          </button>
+        </div>
+        <div class="card tip-card">
+          <div class="tip-icon"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 20h6"/></svg></div>
+          <div><b>每月核对建议顺序</b><p>先做考勤核对确认人员与日期口径 → 再做站点表与云文档差异 → 最后用截图识别补充漏斗数据。所有结果都能导出 Excel / CSV 留档。</p></div>
+        </div>
+      </section>
+
+      <!-- ============ 考勤核对 ============ -->
+      <section class="page" id="page-attendance">
+        <div class="card">
+          <div class="card-head"><h3>选择两份考勤表</h3><span class="muted">考勤机导出表在前，人工统计表在后</span></div>
+          <div class="picker-grid">
+            <div class="dropzone" id="attDropA" data-role="A">
+              <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6"/></svg></div>
+              <div class="dz-label">考勤机导出表</div>
+              <div class="dz-file" id="attFileA">点击选择或拖入 xlsx / xls 文件</div>
+            </div>
+            <div class="dropzone" id="attDropB" data-role="B">
+              <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6"/></svg></div>
+              <div class="dz-label">人工统计表</div>
+              <div class="dz-file" id="attFileB">点击选择或拖入 xlsx / xls 文件</div>
+            </div>
+          </div>
+          <div class="toolbar">
+            <label class="field"><span>统计月份</span><input type="number" id="attMonth" min="1" max="12" value="10"></label>
+            <button class="btn primary" id="attRun"><span class="btn-spinner"></span>开始核对</button>
+            <span class="muted" id="attPeriodHint"></span>
+            <span class="muted" id="attMeta"></span>
+          </div>
+        </div>
+
+        <div id="attResult" class="hidden">
+          <div class="stat-row" id="attStats"></div>
+          <div class="card">
+            <div class="card-head">
+              <h3>差异明细</h3>
+              <div class="head-actions">
+                <input type="search" id="attSearch" placeholder="搜索姓名">
+                <button class="btn primary small" id="attExportAnnotated" title="在人工表原表的差异单元格插入批注并标红">导出标注版人工表</button>
+                <button class="btn outlined small" id="attExport">导出 Excel</button>
+              </div>
+            </div>
+            <div class="review-bar" id="attReviewBar">
+              <div class="review-bar-top"><span id="attReviewLabel">核对进度：0 / 0 组</span><button class="btn text small" id="attResetCheck">重置勾选</button></div>
+              <div class="review-track"><div class="review-fill" id="attReviewFill"></div></div>
+            </div>
+            <div class="view-toolbar">
+              <div class="chip-row" id="attFilters"></div>
+              <div class="chip-row" id="attReviewFilters">
+                <button class="chip active" data-att-review="all">全部</button>
+                <button class="chip" data-att-review="unchecked">未核对</button>
+                <button class="chip" data-att-review="checked">已核对</button>
+              </div>
+              <div class="view-switch">
+                <button class="vbtn active" data-att-view="group" title="按人和原因归组">归组</button>
+                <button class="vbtn" data-att-view="list" title="逐条查看">逐条</button>
+              </div>
+            </div>
+            <div id="attGroupView" class="group-view"></div>
+            <div id="attListView" class="table-wrap hidden"><table class="data-table" id="attTable"></table></div>
+            <div class="table-foot" id="attTableFoot"></div>
+          </div>
+          <div class="card" id="attNotesCard">
+            <div class="card-head"><h3>口径提示</h3></div>
+            <ul class="notes" id="attNotes"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 表格差异 ============ -->
+      <section class="page" id="page-table">
+        <div class="card">
+          <div class="card-head"><h3>选择要对比的两份表格</h3><span class="muted">云文档请先导出为 xlsx / csv</span></div>
+          <div class="picker-grid">
+            <div class="dropzone" id="tblDropA" data-role="A">
+              <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm0 5h18M9 9v11M15 9v11"/></svg></div>
+              <div class="dz-label">站点同步表</div>
+              <div class="dz-file" id="tblFileA">点击选择或拖入</div>
+            </div>
+            <div class="dropzone" id="tblDropB" data-role="B">
+              <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3V4zm0 5h18M9 9v11M15 9v11"/></svg></div>
+              <div class="dz-label">云文档导出表</div>
+              <div class="dz-file" id="tblFileB">点击选择或拖入</div>
+            </div>
+          </div>
+          <div class="toolbar wrap"><button class="btn outlined" id="tblUseCloudXX">小象云文档缓存</button><button class="btn outlined" id="tblUseCloudDD">京东 DD 云文档缓存</button><button class="btn outlined" id="tblRefreshCloud">从云端刷新</button><span class="muted" id="tblCloudHint"></span></div>
+          <div class="toolbar wrap">
+            <label class="field"><span>对比方式</span>
+              <select id="tblMode">
+                <option value="text">文字摘要对比（每行压成「项目：金额」再比）</option>
+                <option value="workbook">工作簿逐格对比（按 sheet 名，逐单元格）</option>
+                <option value="site">站点综合对比（名称 / 位置 / 单价 / 补贴 / 政策）</option>
+                <option value="field">通用逐字段对比（高级）</option>
+              </select>
+            </label>
+            <label class="field" data-field-mode><span>站点表表头行</span><input type="number" id="tblHeaderA" value="1" min="1"></label>
+            <label class="field" data-field-mode><span>云文档表头行</span><input type="number" id="tblHeaderB" value="1" min="1"></label>
+            <label class="field" data-field-mode><span>站点表主键列</span><input type="number" id="tblKeyA" value="0" min="0"></label>
+            <label class="field" data-field-mode><span>云文档主键列</span><input type="number" id="tblKeyB" value="0" min="0"></label>
+            <button class="btn primary" id="tblRun"><span class="btn-spinner"></span>开始比对</button>
+            <span class="muted" id="tblMeta"></span>
+          </div>
+          <p class="hint">站点综合对比会自动认列（地址 / 薪资 / 政策 / 住宿 / 保险）、按站名自动配对，把单价与各项补贴汇总后与云文档比对。工作簿逐格对比不做语义识别，只按 sheet 名配对后逐单元格列出差异；通用逐字段对比按主键逐行比，主键列从 0 开始计数。</p>
+        </div>
+
+        <!-- 站点综合对比结果 -->
+        <div id="siteResult" class="hidden">
+          <div class="stat-row" id="siteStats"></div>
+          <div class="card hidden" id="siteGlobalCard">
+            <div class="card-head">
+              <h3>全站通用政策</h3>
+              <span class="hint" id="siteGlobalHint"></span>
+            </div>
+            <div id="siteGlobalBody"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>站点综合对比</h3>
+              <div class="toolbar">
+                <label class="field inline"><input type="checkbox" id="siteOnlyBad"><span>只看不一致</span></label>
+                <label class="field inline"><input type="checkbox" id="siteOnlyStaff"><span>只看站长有差异</span></label>
+                <label class="field inline"><input type="checkbox" id="siteOnlyPolicy"><span>只看政策有缺</span></label>
+                <button class="btn outlined small" id="siteExport">导出 Excel</button>
+                <button class="btn primary small" id="siteExportCloudFix" title="把差异整理成「云文档该改成什么」，可直接照着改云端表">导出云文档修订清单</button>
+              </div>
+            </div>
+            <div class="table-wrap"><table class="data-table site-table" id="siteTable"></table></div>
+            <div class="table-foot" id="siteFoot"></div>
+          </div>
+          <div class="card hidden" id="siteDetailCard">
+            <div class="card-head site-detail-head">
+              <h3 id="siteDetailTitle">站点明细</h3>
+              <div class="site-detail-tools">
+                <span class="muted hide-sm">点任意一行可切换站点</span>
+                <button class="btn small site-close-btn" id="siteDetailClose" title="收起详情">收起 ▴</button>
+              </div>
+            </div>
+            <div id="siteDetailBody"></div>
+            <div class="site-detail-foot">
+              <button class="btn small site-close-btn" id="siteDetailClose2" title="收起详情">收起 ▴</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tblResult" class="hidden">
+          <div class="stat-row" id="tblStats"></div>
+          <div class="card">
+            <div class="card-head"><h3>比对结果</h3><button class="btn outlined small" id="tblExport">导出 Excel</button></div>
+            <div class="chip-row" id="tblTabs"></div>
+            <div class="table-wrap"><table class="data-table" id="tblTable"></table></div>
+            <div class="table-foot" id="tblTableFoot"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 薪资拆分 ============ -->
+      <section class="page" id="page-split">
+        <div class="card">
+          <div class="card-head"><h3>按专员拆分工资表 / 明细</h3><span class="muted">自动识别工资表、回款明细、骑手达标明细、前端核对表等，按专员拆成一人一份</span></div>
+          <div class="picker-grid">
+            <div class="dropzone wide" id="splitDrop">
+              <div class="dz-icon"><svg viewBox="0 0 24 24"><path d="M4 6h7v5H4V6zm9 0h7v5h-7V6zM4 15h7v4H4v-4zm9 0h7v4h-7v-4z"/></svg></div>
+              <div class="dz-label">月度专员薪资表 / 骑手达标明细</div>
+              <div class="dz-file" id="splitFile">点击选择或拖入 xlsx 文件（工资表 + 回款明细，或带「招聘专员」列的各类明细表）</div>
+            </div>
+          </div>
+          <div class="toolbar wrap">
+            <button class="btn primary" id="splitRun"><span class="btn-spinner"></span>按专员拆分到桌面</button>
+            <span class="muted" id="splitHint">拆分结果会放进桌面新建的文件夹，每个专员一份「工资 + 明细」</span>
+          </div>
+          <p class="hint">工资表按「姓名」列分行，明细按「招聘专员」列归人；同一个人名下有多行工资或多条明细都会保留，表右侧若有提成小表只留本人一行。单独的「骑手达标明细」「前端核对达标情况及骑手属性」「核对骑手达标明细及结算提成」等表，只要带「招聘专员」列，也能直接拖进来按招聘专员拆成一人一个表格。</p>
+        </div>
+        <div class="card hidden" id="splitResultCard">
+          <div class="card-head">
+            <div><h3 id="splitResultTitle">拆分结果</h3><div class="muted" id="splitResultSub"></div></div>
+            <button class="btn outlined small" id="splitOpenFolder">打开文件夹</button>
+          </div>
+          <ul class="notes" id="splitList"></ul>
+        </div>
+      </section>
+
+      <!-- ============ 入职漏斗（网页版完整功能） ============ -->
+      <section class="page" id="page-funnel">
+        <div class="web-frame-card">
+          <div class="web-frame-bar">
+            <span>入职漏斗对比分析器 · 完整功能（分析 / 对比 / 数据三视图）</span>
+            <button class="btn text small" id="fnOpenExternal">在新窗口打开</button>
+          </div>
+          <div class="web-frame-loading" id="fnFrameLoading">正在加载分析器…</div>
+          <iframe id="fnFrame" class="web-frame" src="" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-popups"></iframe>
+        </div>
+      </section>
+
+      <!-- ============ 使用说明 ============ -->
+      <section class="page" id="page-help">
+        <div class="card help-card">
+          <h3>考勤差异核对</h3>
+          <ol>
+            <li>表 A 选考勤机导出的月报（含逐日「正常 / 迟到X分钟 / 旷工X分钟 / 缺卡X次」文本）。</li>
+            <li>表 B 选人工统计表（√ / 休 / 假 / 半 标记，日期列可以是日期号或日期序列号）。</li>
+            <li>点「开始核对」，结果按姓名与日期对齐，列出迟到、早退、未打卡、请假四类差异及两边原值。</li>
+            <li>同名多账号时默认选旷工较少的一行；如与实际情况不符，可在口径提示中查看行号后人工复核。</li>
+          </ol>
+          <h3>站点同步表 vs 云文档</h3>
+          <ol>
+            <li>把云文档导出为 xlsx 或 csv（金山文档、腾讯文档导出的表格均可）。</li>
+            <li>选择两份文件，确认表头行号与主键列（从 0 开始计数）。</li>
+            <li>比对结果分为字段不一致、仅在站点表、仅在云文档三类，可导出 Excel 留档。</li>
+          </ol>
+          <h3>薪资拆分（按月分发核对）</h3>
+          <ol>
+            <li>选当月的「专员薪资表」，里面通常有工资表和回款明细两个 sheet；也可以直接选单独的「骑手达标明细」「前端核对达标情况及骑手属性」「核对骑手达标明细及结算提成」等带「招聘专员」列的表。</li>
+            <li>点「按专员拆分到桌面」，程序按姓名把每人的工资行和对应明细拆出来；单独明细表则按「招聘专员」拆成一人一份。</li>
+            <li>桌面会新建「薪资拆分_原文件名」文件夹，里面是「姓名_月份工资及明细.xlsx」或「姓名_月份+表类别.xlsx」（如「姓名_11月前端核对达标及骑手属性.xlsx」），直接发给本人核对。</li>
+          </ol>
+          <h3>截图识别与入职率</h3>
+          <ol>
+            <li>拖入包含邀约 / 到面 / 入职 / 面单四列数据的报表截图，点「识别这张图」。</li>
+            <li>识别结果可直接在表格里修改；点「保存当前识别」存为快照。</li>
+            <li>选择两期快照和对比维度，查看入职率差值（百分点）并复制结论文本。</li>
+          </ol>
+          <div class="callout"><b>隐私说明</b><p>本软件所有解析、识别与对比均在本机完成，不上传任何文件。OCR 语言包随软件一起安装，首次识别会稍慢一些。</p></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="snackbar" id="snackbar"></div>
+
+<!-- ============ 更新弹窗 ============ -->
+<div class="modal hidden" id="updateModal">
+  <div class="modal-card">
+    <div class="um-head">
+      <div>
+        <h3 id="umTitle">软件更新</h3>
+        <p class="um-sub" id="umSub">正在检查…</p>
+      </div>
+      <button class="um-close" id="umClose" title="关闭">×</button>
+    </div>
+    <div class="um-versions">
+      <div class="um-vbox"><span>当前版本</span><b id="umLocal">v1.0.0</b></div>
+      <div class="um-arrow">→</div>
+      <div class="um-vbox new"><span>最新版本</span><b id="umLatest">—</b></div>
+    </div>
+    <div class="um-notes-wrap" id="umNotesWrap">
+      <div class="um-notes-title">本次更新内容</div>
+      <ul class="um-notes" id="umNotes"></ul>
+    </div>
+    <div class="um-progress hidden" id="umProgressWrap">
+      <div class="um-bar" id="umBarBox"><i id="umBar"></i></div>
+      <div class="um-label"><span id="umLabel">准备中…</span><span id="umPercent">0%</span></div>
+      <div class="um-detail" id="umDetail"></div>
+    </div>
+    <div class="um-foot">
+      <button class="btn text small" id="umPage">打开发布页</button>
+      <div class="um-foot-right">
+        <button class="btn text small" id="umCancel">关闭</button>
+        <button class="btn primary small" id="umStart">立即更新</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入职漏斗对比分析器</title>
+<style>
+:root{
+  /* Apple HIG 语义色 */
+  --bg:#f5f5f7; --card:#ffffff; --line:rgba(60,60,67,.16); --line-soft:rgba(60,60,67,.09);
+  --ink:#1d1d1f; --ink2:rgba(60,60,67,.72); --ink3:rgba(60,60,67,.48);
+  --blue:#0071e3; --blue-hover:#0077ed; --blue-tint:rgba(0,113,227,.10);
+  --red:#ff3b30; --red-text:#c92a22; --red-tint:rgba(255,59,48,.13);
+  --green:#34c759; --green-text:#1e7a37; --green-tint:rgba(52,199,89,.14);
+  --amber:#ff9500; --amber-text:#a35c00; --amber-tint:rgba(255,149,0,.15);
+  --fill:rgba(120,120,128,.12); --fill-2:rgba(120,120,128,.08);
+  --shadow:0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.045);
+  --ease:cubic-bezier(.25,.1,.25,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:13px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",
+       "Segoe UI Variable Text","Segoe UI","PingFang SC","Hiragino Sans GB",
+       "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  letter-spacing:-.01em;
+}
+button,select,input,textarea{font-family:inherit;font-size:13px;color:var(--ink);letter-spacing:inherit}
+button{cursor:pointer}
+::selection{background:rgba(0,113,227,.22)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,.18);border-radius:999px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.32);background-clip:content-box}
+
+/* 顶栏：半透明材质 */
+.topbar{
+  display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:12px 24px;background:rgba(255,255,255,.78);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:.5px solid var(--line);
+  position:sticky;top:0;z-index:30;
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{
+  width:36px;height:36px;border-radius:10px;flex:none;
+  background:linear-gradient(160deg,#343a46 0%,#0a0c11 100%);
+  color:#fff;display:grid;place-items:center;
+  font-weight:600;font-size:15px;letter-spacing:.02em;
+  box-shadow:0 1px 2px rgba(0,0,0,.16),0 6px 16px rgba(0,0,0,.12);
+}
+.brand h1{font-size:15px;margin:0;font-weight:650;letter-spacing:-.02em}
+.brand p{margin:1px 0 0;font-size:12px;color:var(--ink3)}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+select.sel{
+  height:30px;padding:0 28px 0 10px;border:1px solid transparent;border-radius:8px;
+  background-color:var(--fill-2);color:var(--ink);
+  appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2.5 4.5l3.5 3.5 3.5-3.5' fill='none' stroke='%23808086' stroke-width='1.6' stroke-linecap='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 9px center;max-width:320px;
+  transition:background-color .16s var(--ease),box-shadow .16s var(--ease);
+}
+select.sel:hover{background-color:var(--fill)}
+select.sel:focus{outline:none;background-color:#fff;box-shadow:0 0 0 3.5px rgba(0,113,227,.16),0 0 0 .5px rgba(0,113,227,.5)}
+
+.btn{
+  height:30px;padding:0 14px;border-radius:8px;border:0;
+  background:var(--blue-tint);color:var(--blue);font-weight:590;font-size:13px;
+  transition:background .18s var(--ease),transform .12s var(--ease),color .18s var(--ease);
+  white-space:nowrap;
+}
+.btn:hover{background:rgba(0,113,227,.16)}
+.btn:active{transform:scale(.975)}
+.btn.primary{background:var(--blue);color:#fff;box-shadow:0 1px 2px rgba(0,80,170,.24)}
+.btn.primary:hover{background:var(--blue-hover)}
+.btn.primary:active{background:#0062c4}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+
+/* 视图切换：分段控件 */
+.tabs{
+  display:inline-flex;gap:2px;padding:2px;margin:12px auto 0;
+  max-width:1280px;background:var(--fill);border-radius:9px;
+}
+.tabs{
+  /* 让分段控件贴着内容左边缘 */
+  margin-left:max(24px, calc((100% - 1280px) / 2 + 24px));
+}
+.tab{
+  border:0;background:transparent;padding:0 14px;height:26px;border-radius:7px;
+  color:var(--ink2);font-weight:500;font-size:12.5px;position:relative;
+  transition:background .16s var(--ease),color .16s var(--ease),box-shadow .16s var(--ease);
+}
+.tab:hover{color:var(--ink)}
+.tab.active{
+  background:#fff;color:var(--ink);font-weight:590;box-shadow:0 1px 2px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.04);
+}
+.wrap{max-width:1280px;margin:0 auto;padding:16px 24px 70px}
+
+.card{background:var(--card);border:.5px solid var(--line-soft);border-radius:14px;padding:20px 22px;box-shadow:var(--shadow)}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
+.card h3{margin:0;font-size:15px;font-weight:650;letter-spacing:-.015em}
+.card .sub{font-size:12px;color:var(--ink3);margin:3px 0 14px;line-height:1.55}
+.card + .card,.stack > .card{margin-top:16px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border-radius:12px;padding:15px 17px;box-shadow:var(--shadow)}
+.kpi .lab{font-size:11px;color:var(--ink2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kpi .val{font-size:26px;font-weight:650;letter-spacing:-.03em;margin-top:5px;line-height:1.12;font-variant-numeric:tabular-nums}
+.kpi .val small{font-size:13px;font-weight:500;color:var(--ink3);margin-left:3px;letter-spacing:0}
+.kpi .foot{font-size:11px;color:var(--ink3);margin-top:5px;line-height:1.45}
+
+.pill{font-size:11px;padding:1.5px 7px;border-radius:6px;background:var(--fill-2);color:var(--ink2);font-weight:590;white-space:nowrap}
+.pill.up{background:var(--red-tint);color:var(--red-text)}
+.pill.down{background:var(--green-tint);color:var(--green-text)}
+.pill.warn{background:var(--amber-tint);color:var(--amber-text)}
+
+.filter{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.chip{
+  height:27px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;
+  color:var(--ink2);font-size:12px;font-weight:500;
+  transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease);
+}
+.chip:hover{background:var(--fill-2);color:var(--ink)}
+.chip.on{background:var(--blue-tint);border-color:transparent;color:var(--blue);font-weight:590}
+
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stack{display:grid;gap:16px}
+
+/* 条形图 */
+.bar-row{display:grid;grid-template-columns:110px 1fr 132px;align-items:center;gap:12px;padding:6px 0}
+.bar-row .name{font-size:13px;display:flex;align-items:center;gap:6px;min-width:0}
+.bar-row .name b{font-weight:590}
+.bar-row .name span{font-size:11px;color:var(--ink3)}
+.track{height:14px;background:var(--fill-2);border-radius:999px;overflow:hidden;position:relative}
+.fill{height:100%;border-radius:999px;background:var(--blue);transition:width .5s var(--ease)}
+.fill.alt{background:#af52de}
+.fill.warn{background:var(--amber)}
+.fill.grey{background:rgba(120,120,128,.4)}
+.bar-row .val{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;font-weight:590}
+.bar-row .val em{font-style:normal;font-weight:500;color:var(--ink3);font-size:11.5px;margin-left:4px}
+
+/* 城市排行 */
+.rank{max-height:540px;overflow:auto;padding-right:4px}
+.rank-row{
+  display:grid;grid-template-columns:22px 116px 54px 1fr 66px 62px;align-items:center;gap:8px;
+  padding:6px 0;border-bottom:.5px solid var(--line-soft);font-size:12.5px;
+}
+.rank-row:last-child{border-bottom:none}
+.rank-row .no{color:var(--ink3);font-size:11px;font-variant-numeric:tabular-nums}
+.rank-row .city{font-weight:590;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-row .org{font-size:10px;padding:0 6px;border-radius:5px;text-align:center;line-height:17px;color:#fff;font-weight:600;letter-spacing:.02em}
+.rank-row .r{text-align:right;font-variant-numeric:tabular-nums;font-weight:590}
+.rank-row .n{text-align:right;color:var(--ink3);font-variant-numeric:tabular-nums;font-size:11.5px}
+.mini{height:8px;background:var(--fill-2);border-radius:999px;overflow:hidden}
+.mini > i{display:block;height:100%;border-radius:999px;background:var(--blue)}
+
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:10px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+#srcShot img{max-height:440px;max-width:100%;width:auto;display:block;margin:0 auto;border-radius:10px;border:.5px solid var(--line);background:#fafbfd}
+
+/* 表格 */
+table.tb{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+table.tb th{
+  text-align:left;font-weight:590;color:var(--ink2);font-size:11.5px;padding:8px 10px;
+  border-bottom:.5px solid var(--line);white-space:nowrap;
+  background:rgba(250,250,252,.94);
+  -webkit-backdrop-filter:saturate(180%) blur(12px);backdrop-filter:saturate(180%) blur(12px);
+  position:sticky;top:0;z-index:1;
+}
+table.tb td{padding:8px 10px;border-bottom:.5px solid var(--line-soft);vertical-align:middle}
+table.tb td.num{text-align:right;font-variant-numeric:tabular-nums}
+table.tb tr:last-child td{border-bottom:none}
+table.tb tr:hover td{background:rgba(0,0,0,.022)}
+.tag{display:inline-block;font-size:10px;padding:0 6px;line-height:17px;border-radius:5px;color:#fff;font-weight:600;letter-spacing:.02em}
+
+.concl{
+  white-space:pre-wrap;background:var(--fill-2);border:.5px solid var(--line-soft);border-radius:10px;
+  padding:14px 16px;font-size:12.5px;line-height:1.8;color:var(--ink2);margin-top:6px;
+}
+
+/* 当前数据来源条 */
+.dsbanner{
+  display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;
+  border:.5px solid var(--line);background:#fff;border-radius:11px;padding:10px 14px;
+  font-size:12.5px;color:var(--ink2);line-height:1.6;
+}
+.dsbanner.warn{border-color:rgba(255,149,0,.42);background:rgba(255,149,0,.06)}
+.dsbanner b{color:var(--ink);font-weight:650}
+.dsbanner .tagi{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--fill-2);color:var(--ink2);white-space:nowrap}
+.dsbanner.warn .tagi{background:var(--amber-tint);color:var(--amber-text)}
+.dsbanner .act{margin-left:auto;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.dsbanner .act button{
+  height:26px;padding:0 11px;border-radius:7px;border:0;background:var(--blue-tint);
+  font-size:12px;color:var(--blue);cursor:pointer;font-weight:500;
+}
+.dsbanner .act button:hover{background:rgba(0,113,227,.16)}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* 上传区 */
+.drop{
+  border:1px dashed rgba(60,60,67,.22);border-radius:12px;background:var(--fill-2);
+  padding:20px;text-align:center;color:var(--ink3);font-size:12.5px;
+  transition:border-color .18s var(--ease),background .18s var(--ease),color .18s var(--ease);
+  cursor:pointer;
+}
+.drop:hover,.drop.over{border-color:rgba(0,113,227,.6);background:var(--blue-tint);color:var(--blue)}
+.drop img{max-width:100%;max-height:220px;border-radius:8px;border:.5px solid var(--line);display:block;margin:0 auto 10px}
+
+textarea{
+  width:100%;border:1px solid transparent;border-radius:10px;padding:10px 12px;resize:vertical;
+  font-size:12.5px;line-height:1.7;background:var(--fill-2);color:var(--ink);
+  transition:background .16s var(--ease),box-shadow .16s var(--ease);
+}
+textarea:focus{outline:none;background:#fff;box-shadow:0 0 0 3.5px rgba(0,113,227,.16),0 0 0 .5px rgba(0,113,227,.5)}
+select:focus{outline:none}
+
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--ink3);font-size:12px}
+.hr{height:.5px;background:var(--line);margin:14px 0}
+.empty{padding:26px;text-align:center;color:var(--ink3);font-size:12.5px}
+
+input.cell{
+  width:74px;height:27px;border:1px solid transparent;border-radius:6px;text-align:right;padding:0 6px;
+  background:transparent;font-variant-numeric:tabular-nums;font-size:12.5px;
+  transition:background .16s var(--ease);
+}
+input.cell.name{width:86px;text-align:left;font-weight:590}
+select.cell.sel{
+  width:104px;height:27px;border:1px solid var(--line-soft);border-radius:6px;padding:0 12px 0 6px;
+  font-weight:590;cursor:pointer;appearance:none;background-color:#fff;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><path d='M1 3l3 3 3-3' fill='none' stroke='%238a929e' stroke-width='1.2' stroke-linecap='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 3px center;background-size:8px 8px;
+}
+select.cell.sel:hover{border-color:var(--line)}
+input.cell:hover{background:var(--fill-2)}
+input.cell:focus{border-color:rgba(0,113,227,.55);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(0,113,227,.14)}
+
+.scroll-x{overflow:auto}
+#toast{
+  position:fixed;left:50%;bottom:30px;transform:translate(-50%,16px) scale(.98);opacity:0;pointer-events:none;
+  background:rgba(28,28,30,.88);color:#fff;padding:10px 18px;border-radius:12px;font-size:12.5px;
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  transition:opacity .22s var(--ease),transform .22s var(--ease);z-index:99;
+  box-shadow:0 10px 34px rgba(0,0,0,.26);max-width:80vw;
+}
+#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
+
+@media (max-width:1080px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .grid2,.grid2b,.two{grid-template-columns:1fr}
+  .tabs{margin-left:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">漏</div>
+    <div>
+      <h1>入职漏斗对比分析器</h1>
+      <p>截图取数 · 口径自校验 · 同类数据横向对比</p>
+    </div>
+  </div>
+  <div class="tools">
+    <select class="sel" id="datasetSel"></select>
+    <button class="btn" id="btnExport">导出 CSV</button>
+    <button class="btn primary" id="btnGoData">导入 / 换图</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" data-tab="analysis">分析</button>
+  <button class="tab" data-tab="compare">对比</button>
+  <button class="tab" data-tab="data">数据与图片</button>
+</nav>
+
+<main class="wrap">
+  <!-- ============ 分析 ============ -->
+  <section id="view-analysis" class="stack">
+    <div id="dsBanner"></div>
+    <div class="filter" id="bizFilter"></div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h3>整体转化漏斗</h3><span class="muted" id="funnelNote"></span></div>
+        <div class="sub">每一层都按“上一层的实际人数”计算，避免部门口径混用。</div>
+        <div id="funnel"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>主体（供应商）入职率对比</h3><span class="muted">到面加权</span></div>
+        <div class="sub" id="orgNote">括号内为到面人数，样本 &lt; 30 人的结果仅供参考。</div>
+        <div id="orgBars"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>城市排行：入职率</h3><span class="muted" id="rankNote"></span></div>
+      <div class="sub">红色＝高于全盘平均，绿色＝低于平均；右侧 n 为到面人数。</div>
+      <div class="rank" id="rankList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>多期趋势（按快照）</h3><span class="muted" id="trendNote"></span></div>
+      <div class="sub">每存一次快照就多一期；想看周对比就每周存一次，想看月对比就每月存一份。</div>
+      <div class="row" id="trendChips" style="margin-bottom:12px"></div>
+      <div id="trend"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>规模 × 效率</h3><span class="muted">横轴＝到面人数，纵轴＝入职率</span></div>
+      <div class="sub">右上＝量大且转化好；左上＝转化好但盘子小，可考虑加量；右下＝量大但转化差，是重点整改对象。</div>
+      <div id="scatter"></div>
+      <div class="legend" id="scatterLegend"></div>
+    </div>
+  </section>
+
+  <!-- ============ 对比 ============ -->
+  <section id="view-compare" class="stack" style="display:none">
+    <div class="card">
+      <div class="card-head"><h3>选择要对比的两组</h3><span class="muted" id="cmpScope"></span></div>
+      <div class="sub">选两组做同类对比，可多选；结论自动生成，可一键复制。</div>
+      <div class="row" style="margin-bottom:10px">
+        <span class="muted">对比谁</span>
+        <button class="chip on" data-dim="biz">业务线之间：京东秒送 vs 小象超市</button>
+        <button class="chip" data-dim="org">主体之间：LYD vs PH …</button>
+      </div>
+      <div id="dimNote" class="muted" style="font-size:12px;margin-bottom:14px;line-height:1.7"></div>
+      <div class="two">
+        <div>
+          <div class="row" style="margin-bottom:8px"><b style="font-size:13px" id="groupAName">A 组</b><span class="muted">基准方</span></div>
+          <div id="chipsA" class="filter" style="margin-bottom:0"></div>
+        </div>
+        <div>
+          <div class="row" style="margin-bottom:8px"><b style="font-size:13px" id="groupBName">B 组</b><span class="muted">对照方</span></div>
+          <div id="chipsB" class="filter" style="margin-bottom:0"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis" id="cmpKpis" style="grid-template-columns:repeat(4,1fr)"></div>
+
+    <div class="grid2b">
+      <div class="card">
+        <div class="card-head"><h3>指标逐项对照</h3></div>
+        <div class="sub">差值＝A − B，单位为百分点（pp）。</div>
+        <div class="scroll-x"><table class="tb" id="cmpTable"></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>同城正面对照</h3><span class="muted">两组都有的城市</span></div>
+        <div class="sub">同城对比能剔掉“城市本身难招”这个干扰项。</div>
+        <div class="scroll-x"><table class="tb" id="cityTable"></table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>自动结论</h3>
+        <button class="btn" id="btnCopy">复制结论</button>
+      </div>
+      <div class="sub">样本太小时会提示先补样本，不做过度解读。</div>
+      <div class="concl" id="conclusion"></div>
+    </div>
+  </section>
+
+  <!-- ============ 数据 ============ -->
+  <section id="view-data" class="stack" style="display:none">
+    <div class="stack">
+      <div class="card" style="max-width:860px;margin:0 auto">
+        <div class="card-head"><h3>从图片取数</h3><span class="pill" id="enginePill">检测识别引擎…</span></div>
+        <div class="sub">拖进截图 → 点识别 → 核对。识别在本机跑，不联网；一屏里有多张表会自动拆成不同业务线。</div>
+        <div class="drop" id="drop">
+          <input type="file" id="fileInput" accept="image/*" hidden>
+          <div id="dropInner">点击选择图片，或把截图拖到这里</div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="btnOCR">识别这张图</button>
+          <button class="btn" id="btnSample">填入示例文本</button>
+          <span class="muted" id="ocrHint">首次识别约 10–25 秒</span>
+        </div>
+        <div style="margin-top:12px">
+          <textarea id="ocrText" rows="7" placeholder="把识别出来的表格文本粘贴到这里，支持制表符/空格/逗号/竖线分隔，例如：&#10;北京PH  65  17  26.2%"></textarea>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="btnParse">解析并写入当前数据集</button>
+          <button class="btn" id="btnParseNew">解析为新数据集</button>
+        </div>
+        <div class="hr"></div>
+        <div style="font-size:12.5px;color:var(--ink2);line-height:1.95">
+          <b>取数三步</b><br>
+          1. 双击桌面「入职漏斗分析器」图标，浏览器会自动打开本页；<br>
+          2. 拖进截图 → 点「识别这张图」，识别结果会写进文本框并直接入表；<br>
+          3. 表格里带 <span class="pill warn">待核</span> 的行要人工看一眼，改完即时重算。<br>
+          <span class="muted">没开服务时也能用：微信/QQ 截图后“提取文字”，粘进文本框点解析。</span>
+        </div>
+        <div class="muted" style="margin-top:10px;font-size:11.5px;line-height:1.8">
+          识别规则：主体取 LYD / PH / ZDD / GX / CT，或“渌源达、派珩、冠兴、驰通、准点达”中文名；写成“北京PH”也能拆开；
+          “合计 / 小计”行自动跳过；同主体同城市再次解析是更新而不是新增。
+        </div>
+      </div>
+
+    <div class="card">
+      <div class="card-head"><h3>数据明细（可直接改数字）</h3>
+        <div class="row">
+          <span class="muted" id="rowCount"></span>
+          <input type="date" id="snapDate" class="cell" style="width:132px;text-align:left;border:1px solid var(--line);background:#fff">
+          <button class="btn" id="btnSnap">存为快照</button>
+          <button class="btn" id="btnAddRow">新增一行</button>
+        </div>
+      </div>
+      <div class="sub">改动即时重算全部指标；删除行请点最右侧 ×。</div>
+      <div class="scroll-x">
+        <table class="tb" id="dataTable"></table>
+      </div>
+      <div class="hr"></div>
+      <div id="dsNote" class="muted"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   数据层
+   ========================================================= */
+const ORG_META = {
+  LYD:{label:'渌源达', color:'#165dff'},
+  CT:{label:'驰通', color:'#722ed1'},
+  ZDD:{label:'准点达', color:'#fa8c16'},
+  GX:{label:'冠兴', color:'#12b5b0'},
+  PH:{label:'派珩', color:'#eb2f96'},
+  OTHER:{label:'其他', color:'#8a929e'}
+};
+const ORG_ALIAS = [
+  [/渌源达|禄源达|LYD/i,'LYD'],
+  [/\bPH\b|PH系|派珩/i,'PH'],
+  [/准点达|ZDD/i,'ZDD'],
+  [/冠兴|GX/i,'GX'],
+  [/驰通|CT/i,'CT']
+];
+function normOrg(raw){
+  const s=(raw||'').trim();
+  for(const [re,key] of ORG_ALIAS) if(re.test(s)) return key;
+  const up=s.toUpperCase();
+  return ORG_META[up]?up:'OTHER';
+}
+
+const DATASETS = {
+  shot:{
+    label:'11月城市入职留存（截至11/20）',
+    note:'来源：11月份城市入职留存总体情况截图。京东秒送 14 行 + 小象超市 10 行 + 淘宝闪购 4 行；入职率＝入职跑单（面单）人数÷到面人数，与原表概览同口径。合计到面 1916 人 / 入职 530 人，而概览写 1914 人、主管合计 536 人，原表本身有几人差，属截图口径。另：部分城市入职面单数小于入职人数（如长春 47/48），原表面单口径与入职不完全对应，工具只做展示、不做推断。',
+    bizOf:true,
+    rows:[
+      {biz:'京东秒送',org:'LYD',city:'天津',invite:256,arrive:205,hire:67,offer:50},
+      {biz:'京东秒送',org:'LYD',city:'北京',invite:255,arrive:196,hire:60,offer:56},
+      {biz:'京东秒送',org:'LYD',city:'廊坊',invite:112,arrive:82,hire:36,offer:23},
+      {biz:'京东秒送',org:'LYD',city:'长春',invite:100,arrive:84,hire:48,offer:47},
+      {biz:'京东秒送',org:'LYD',city:'深圳',invite:98,arrive:79,hire:17,offer:14},
+      {biz:'京东秒送',org:'LYD',city:'重庆',invite:70,arrive:57,hire:12,offer:13},
+      {biz:'京东秒送',org:'LYD',city:'大连',invite:66,arrive:59,hire:21,offer:21},
+      {biz:'京东秒送',org:'LYD',city:'济南',invite:32,arrive:31,hire:18,offer:12},
+      {biz:'京东秒送',org:'LYD',city:'哈尔滨',invite:8,arrive:8,hire:0,offer:0},
+      {biz:'京东秒送',org:'ZDD',city:'石家庄',invite:104,arrive:86,hire:20,offer:19},
+      {biz:'京东秒送',org:'GX',city:'天津',invite:72,arrive:61,hire:18,offer:14},
+      {biz:'京东秒送',org:'GX',city:'深圳',invite:13,arrive:10,hire:2,offer:1},
+      {biz:'京东秒送',org:'PH',city:'北京',invite:52,arrive:47,hire:9,offer:6},
+      {biz:'京东秒送',org:'PH',city:'太原',invite:8,arrive:8,hire:2,offer:2},
+
+      {biz:'小象超市',org:'CT',city:'太原',invite:239,arrive:178,hire:35,offer:30},
+      {biz:'小象超市',org:'CT',city:'晋中',invite:216,arrive:122,hire:17,offer:12},
+      {biz:'小象超市',org:'CT',city:'石家庄',invite:182,arrive:129,hire:39,offer:28},
+      {biz:'小象超市',org:'CT',city:'南昌',invite:160,arrive:127,hire:24,offer:24},
+      {biz:'小象超市',org:'CT',city:'天津',invite:143,arrive:103,hire:30,offer:23},
+      {biz:'小象超市',org:'CT',city:'廊坊',invite:53,arrive:37,hire:11,offer:9},
+      {biz:'小象超市',org:'CT',city:'北京',invite:19,arrive:9,hire:1,offer:1},
+      {biz:'小象超市',org:'CT',city:'九江',invite:7,arrive:6,hire:1,offer:1},
+      {biz:'小象超市',org:'GX',city:'重庆',invite:167,arrive:113,hire:19,offer:16},
+      {biz:'小象超市',org:'LYD',city:'成都',invite:107,arrive:77,hire:23,offer:18},
+
+      {biz:'淘宝闪购',org:'GX',city:'大连',invite:6,arrive:0,hire:0,offer:0},
+      {biz:'淘宝闪购',org:'GX',city:'天津',invite:2,arrive:2,hire:0,offer:0},
+      {biz:'淘宝闪购',org:'GX',city:'太原',invite:2,arrive:0,hire:0,offer:0},
+      {biz:'淘宝闪购',org:'GX',city:'成都',invite:1,arrive:0,hire:0,offer:0}
+    ]
+  },
+  nonxx:{
+    label:'非XX城市累计（对话粘贴口径）',
+    note:'来源：本轮对话里粘贴的“非XX城市入职率”表。原表只有到面/入职两列，没有邀约与业务线，因此漏斗第一层会显示为“—”。合计 1295 到面 / 376 入职 / 29.0%，与原表一致。',
+    bizOf:false,
+    rows:[
+      {biz:'累计',org:'PH',city:'北京',invite:0,arrive:65,hire:17,offer:0},
+      {biz:'累计',org:'PH',city:'廊坊',invite:0,arrive:30,hire:8,offer:0},
+      {biz:'累计',org:'PH',city:'太原',invite:0,arrive:6,hire:1,offer:0},
+      {biz:'累计',org:'LYD',city:'北京',invite:0,arrive:340,hire:102,offer:0},
+      {biz:'累计',org:'LYD',city:'哈尔滨',invite:0,arrive:8,hire:1,offer:0},
+      {biz:'累计',org:'LYD',city:'大连',invite:0,arrive:103,hire:32,offer:0},
+      {biz:'累计',org:'LYD',city:'天津',invite:0,arrive:341,hire:103,offer:0},
+      {biz:'累计',org:'LYD',city:'廊坊',invite:0,arrive:101,hire:30,offer:0},
+      {biz:'累计',org:'ZDD',city:'石家庄',invite:0,arrive:18,hire:1,offer:0},
+      {biz:'累计',org:'LYD',city:'深圳',invite:0,arrive:85,hire:13,offer:0},
+      {biz:'累计',org:'LYD',city:'重庆',invite:0,arrive:65,hire:15,offer:0},
+      {biz:'累计',org:'LYD',city:'长春',invite:0,arrive:69,hire:30,offer:0},
+      {biz:'累计',org:'LYD',city:'济南',invite:0,arrive:64,hire:23,offer:0}
+    ]
+  }
+};
+const WORK = JSON.parse(JSON.stringify(DATASETS));   // 可编辑副本
+
+/* =========================================================
+   状态与工具函数
+   ========================================================= */
+const state = { snapBooted:false, snapErr:'', ds:'shot', biz:'全部', tab:'analysis', cmpDim:'biz', A:[], B:[], img:null, snapshots:[], trendMetric:'rate' };
+const $ = s=>document.querySelector(s);
+const pct = (x,d=1)=> (x==null||isNaN(x)) ? '—' : (x*100).toFixed(d)+'%';
+const pp  = x => (x>=0?'+':'') + (x*100).toFixed(1) + 'pp';
+const num = n => (n==null?'—':n).toLocaleString('zh-CN');
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function orgColor(o){return (ORG_META[o]||ORG_META.OTHER).color;}
+function orgLabel(o){return (ORG_META[o]||ORG_META.OTHER).label;}
+
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('on'),2600);
+}
+/* 入职口径（2026-12-04 起改为严格口径）
+   1) 该表有「入职跑单/面单」列 → 入职一律取面单，面单为 0 就是 0，不再拿入职人数兜底；
+   2) 整张表都没有面单列（老数据、只给了入职人数的表）→ 才退回用入职人数列，否则整表会变 0。 */
+function offerCol(ds){
+  const d = ds || curDS();
+  if(!d) return false;
+  if(d.__offerCol===undefined) d.__offerCol=(d.rows||[]).some(r=>(r.offer||0)>0);
+  return d.__offerCol;
+}
+function hireOf(r, ds){ return offerCol(ds) ? (r.offer||0) : (r.hire||0); }
+function agg(rows, ds){
+  const s={invite:0,arrive:0,hire:0,offer:0,hireCol:0,n:rows.length};
+  const hasOffer=offerCol(ds);
+  rows.forEach(r=>{
+    s.invite+=r.invite||0; s.arrive+=r.arrive||0; s.offer+=r.offer||0;
+    s.hireCol+=r.hire||0;                 // 原表「入职人数」列合计，只用于对账展示
+    s.hire += hireOf(r, ds);
+  });
+  s.hasOffer = hasOffer;
+  s.hireRate = s.arrive ? s.hire/s.arrive : 0;
+  s.arriveRate = s.invite ? s.arrive/s.invite : null;
+  s.offerRate = (s.hasOffer && s.arrive) ? s.offer/s.arrive : null;
+  return s;
+}
+function wilson(k,n){
+  if(!n) return [null,null];
+  const z=1.96,p=k/n,d=1+z*z/n,c=p+z*z/(2*n),m=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n));
+  return [clamp((c-m)/d,0,1), clamp((c+m)/d,0,1)];
+}
+function groupBy(rows,key){
+  const m=new Map();
+  rows.forEach(r=>{const k=key(r); if(!m.has(k)) m.set(k,[]); m.get(k).push(r);});
+  return m;
+}
+function curDS(){return WORK[state.ds];}
+function dsRows(){return curDS().rows.filter(r=>state.biz==='全部'||r.biz===state.biz);}
+function allOrgs(ds){
+  const seen=new Set(); (ds||curDS()).rows.forEach(r=>seen.add(r.org));
+  return [...seen].sort((a,b)=>{
+    const av=(ORG_META[a]&&ORG_META[a].label)||a, bv=(ORG_META[b]&&ORG_META[b].label)||b;
+    return av.localeCompare(bv,'zh');
+  });
+}
+function bizList(ds){
+  const m=new Map();
+  (ds||curDS()).rows.forEach(r=>m.set(r.biz,(m.get(r.biz)||0)+1));
+  return [...m.keys()];
+}
+function rowRate(r){return r.arrive? hireOf(r)/r.arrive : null;}
+/* OCR 没认出城市名时会写 '?' 占位（core/ocr.js），这里统一按「未识别」处理 */
+function cityUnknown(r){
+  const c=String(r.city||'').trim();
+  return !c || c==='?' || c==='？' || /^(未识别|未知|待核|待定)$/.test(c) || (r.flags||[]).includes('城市未识别');
+}
+function cityName(r){ return cityUnknown(r) && (!r.city||r.city==='?'||r.city==='？') ? '未识别城市' : r.city; }
+
+/* =========================================================
+   渲染：分析
+   ========================================================= */
+function renderFilter(){
+  const box=$('#bizFilter');
+  if(!curDS().bizOf){ box.innerHTML='<span class="pill">该数据集无业务线维度</span>'; return; }
+  const list=['全部',...bizList()];
+  box.innerHTML=list.map(b=>`<button class="chip ${state.biz===b?'on':''}" data-biz="${esc(b)}">${esc(b)}</button>`).join('');
+  box.querySelectorAll('[data-biz]').forEach(el=>el.onclick=()=>{state.biz=el.dataset.biz;renderAll();});
+}
+
+function renderKPIs(){
+  const rows=dsRows(), a=agg(rows);
+  const cities=new Set(rows.map(r=>r.city)).size;
+  const orgs=new Set(rows.map(r=>r.org)).size;
+  const cards=[
+    {lab:'到面人数',val:num(a.arrive),unit:'人',foot:a.invite>0?`邀约 ${num(a.invite)} 人 · ${cities} 个城市`:`${cities} 个城市 · 原表未给邀约`},
+    {lab:a.hasOffer?'入职跑单人数':'入职人数',val:num(a.hire),unit:'人',
+     foot:a.hasOffer?`面单列合计 · ${orgs} 个主体${a.hireCol!==a.hire?`｜原表入职 ${num(a.hireCol)} 人`:''}`
+                    :`入职人数列合计 · ${orgs} 个主体`,
+     tip:a.hasOffer?'面单为 0 的行按 0 计，不再用「入职人数」兜底；右侧数字是原表入职人数列的合计，用于对账。':''},
+    {lab:'入职率',val:pct(a.hireRate),unit:'',foot:`入职 ${num(a.hire)} ÷ 到面 ${num(a.arrive)}`},
+    {lab:'邀约到面率',val:a.arriveRate==null?'—':pct(a.arriveRate),unit:'',foot:a.arriveRate==null?'原表未给邀约数':'从邀约到到面的损耗'}
+  ];
+  $('#kpis').innerHTML=cards.map(c=>`
+    <div class="kpi">
+      <div class="lab"><span>${c.lab}</span></div>
+      <div class="val">${c.val}${c.unit?`<small>${c.unit}</small>`:''}</div>
+      <div class="foot"${c.tip?` title="${esc(c.tip)}" style="cursor:help"`:''}>${c.foot}</div>
+    </div>`).join('');
+}
+
+function renderFunnel(){
+  const rows=dsRows(), a=agg(rows);
+  const steps=[];
+  if(a.invite>0) steps.push({name:'邀约',n:a.invite,rate:null,note:'起点'});
+  steps.push({name:'到面',n:a.arrive,rate:a.invite? a.arrive/a.invite:null,note:a.invite?'邀约到面率':'起点'});
+  steps.push({name:'入职',n:a.hire,rate:a.arrive? a.hire/a.arrive:null,note:'到面→入职'});
+  const top=Math.max(...steps.map(s=>s.n))||1;
+  $('#funnel').innerHTML=steps.map((s,i)=>{
+    const w=Math.max(4,(s.n/top)*100);
+    const last=s.name==='入职';
+    return `<div class="bar-row">
+      <div class="name"><b>${s.name}</b><span>${i===0?'':'第 '+(i)+' 层'}</span></div>
+      <div class="track"><div class="fill" style="width:${w}%;${last?'background:linear-gradient(90deg,#0f9960,#3ec27f)':''}"></div></div>
+      <div class="val">${num(s.n)} 人<em>${s.rate==null?esc(s.note):pct(s.rate)}</em></div>
+    </div>`;
+  }).join('') + `<div class="legend">
+      <span><i style="background:#165dff"></i>人数（条长按最大层归一）</span>
+      <span class="muted">整体：${a.invite?`${num(a.invite)} 邀约 → `:''}${num(a.arrive)} 到面 → ${num(a.hire)} 入职</span>
+    </div>`;
+  $('#funnelNote').textContent = state.biz==='全部'?'全业务线':state.biz;
+}
+
+function renderOrgBars(){
+  const rows=dsRows(), all=agg(rows);
+  const groups=[...groupBy(rows,r=>r.org)].map(([org,list])=>{
+    const a=agg(list);
+    return {org,a,delta:a.hireRate-all.hireRate};
+  }).sort((x,y)=>y.a.hireRate-x.a.hireRate);
+  const max=Math.max(...groups.map(g=>g.a.hireRate),0.01);
+  $('#orgBars').innerHTML=groups.map(g=>{
+    const cls = g.a.arrive<30 ? 'grey' : '';
+    return `<div class="bar-row">
+      <div class="name"><span class="tag" style="background:${orgColor(g.org)}">${esc(g.org)}</span><b>${esc(orgLabel(g.org))}</b><span>${g.a.n}城</span></div>
+      <div class="track"><div class="fill ${cls}" style="width:${clamp(g.a.hireRate/max*100,2,100)}%;${cls?'':'background:'+orgColor(g.org)}"></div></div>
+      <div class="val">${pct(g.a.hireRate)}
+        <em class="${g.delta>=0.005?'':(g.delta<=-0.005?'':'')}">${pp(g.delta)}</em>
+        <div class="muted" style="font-size:11px;text-align:right">n=${num(g.a.arrive)}</div>
+      </div>
+    </div>`;
+  }).join('') + `<div class="muted" style="margin-top:8px;font-size:11.5px">灰色条＝到面不足 30 人，波动大；差值相对全盘 ${pct(all.hireRate)}。</div>`;
+}
+
+function renderRank(){
+  const rows=dsRows().filter(r=>r.arrive>0);
+  const all=agg(rows);
+  const known=rows.filter(r=>!cityUnknown(r)), unknown=rows.filter(r=>cityUnknown(r));
+  const maxRate=Math.max(0.01,...known.map(r=>rowRate(r)));
+  // 城市没识别出来的行单独排到最后，不参与高/低判定，避免「?」跑到第一名
+  const list=known.map(r=>({...r,rate:rowRate(r)})).sort((a,b)=>b.rate-a.rate)
+    .concat(unknown.map(r=>({...r,rate:rowRate(r),_unk:true})));
+  $('#rankNote').textContent=`共 ${list.length} 行（${new Set(known.map(r=>r.city)).size} 个城市） · 平均 ${pct(all.hireRate)}`
+    + (unknown.length?` · 另有 ${unknown.length} 行城市未识别（排末尾，可到明细表补城市名）`:'');
+  if(!list.length){ $('#rankList').innerHTML='<div class="empty">当前筛选没有数据</div>'; return; }
+  $('#rankList').innerHTML=list.map((r,i)=>{
+    const up=r.rate>=all.hireRate;
+    const tag=r._unk?'<span class="pill warn" title="OCR 没认出城市名，已用 ? 占位">待核</span>'
+                    :(r.arrive<30?'<span class="pill warn">小样本</span>':'');
+    const barColor=r._unk?'#c3c9d4':(up?'#d93843':'#0f9960');
+    return `<div class="rank-row"${r._unk?' style="opacity:.72"':''}>
+      <div class="no">${i+1}</div>
+      <div class="city">${esc(cityName(r))} ${tag}</div>
+      <div class="org" style="background:${orgColor(r.org)}">${esc(r.org)}</div>
+      <div class="mini"><i style="width:${clamp(r.rate/maxRate*100,2,100)}%;background:${barColor}"></i></div>
+      <div class="r" style="color:${r._unk?'var(--ink3)':(up?'#d93843':'#0f9960')}">${pct(r.rate)}</div>
+      <div class="n">n=${num(r.arrive)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderScatter(){
+  const rows=dsRows().filter(r=>r.arrive>0);
+  if(!rows.length){$('#scatter').innerHTML='<div class="empty">无数据</div>';$('#scatterLegend').innerHTML='';return;}
+  const W=760,H=310,pl=52,pr=18,pt=18,pb=44;
+  const rawA=Math.max(...rows.map(r=>r.arrive))||1;
+  const rawR=Math.max(...rows.map(r=>rowRate(r)))||0.5;
+  const niceStep=(range,target)=>{
+    const raw=range/target, p=Math.pow(10,Math.floor(Math.log10(raw))), n=raw/p;
+    return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p;
+  };
+  const xStep=niceStep(rawA,5);
+  const xMax=Math.max(xStep, Math.ceil(rawA/xStep)*xStep);
+  const yStep=Math.max(0.05, niceStep(rawR,4));
+  const yMax=Math.max(yStep, Math.ceil(rawR*1.03/yStep)*yStep);
+  const all=agg(rows);
+  const x=v=>pl+(v/xMax)*(W-pl-pr);
+  const y=v=>H-pb-(v/yMax)*(H-pt-pb);
+  let g='';
+  for(let v=yMax; v>=0.0001; v-=yStep){
+    const yy=y(v);
+    g+=`<line x1="${pl}" y1="${yy}" x2="${W-pr}" y2="${yy}" stroke="#eef1f6"/>`;
+    g+=`<text x="${pl-8}" y="${yy+4}" text-anchor="end" font-size="10.5" fill="#8a929e">${(v*100).toFixed(0)}%</text>`;
+  }
+  g+=`<line x1="${pl}" y1="${H-pb}" x2="${W-pr}" y2="${H-pb}" stroke="#dfe4ec"/>`;
+  for(let v=0; v<=xMax+0.001; v+=xStep){
+    g+=`<text x="${x(v)}" y="${H-pb+18}" text-anchor="middle" font-size="10.5" fill="#8a929e">${v}</text>`;
+  }
+  g+=`<line x1="${pl}" y1="${y(all.hireRate)}" x2="${W-pr}" y2="${y(all.hireRate)}" stroke="#d93843" stroke-dasharray="5 4" stroke-width="1.2"/>`;
+  g+=`<text x="${W-pr-4}" y="${y(all.hireRate)-6}" text-anchor="end" font-size="10.5" fill="#d93843">全盘 ${pct(all.hireRate)}</text>`;
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8a929e">到面人数</text>`;
+  rows.forEach(r=>{
+    const rate=rowRate(r), hv=hireOf(r), rad=clamp(3.2+Math.sqrt(hv)*0.9,3.6,11);
+    g+=`<circle cx="${x(r.arrive)}" cy="${y(rate)}" r="${rad}" fill="${orgColor(r.org)}" fill-opacity=".72" stroke="#fff" stroke-width="1.2">
+      <title>${esc(cityName(r))} · ${esc(r.org)}｜到面 ${r.arrive}，入职 ${hv}${r.offer!==hv||r.hire!==hv?`（原表 ${r.hire} 人 / 面单 ${r.offer||0}）`:''}，${pct(rate)}</title></circle>`;
+  });
+  $('#scatter').innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg>`;
+  const orgs=[...new Set(rows.map(r=>r.org))];
+  $('#scatterLegend').innerHTML=orgs.map(o=>`<span><i style="background:${orgColor(o)}"></i>${esc(o)} ${esc(orgLabel(o))}</span>`).join('')
+    +'<span class="muted">气泡大小＝入职人数</span>';
+}
+
+/* ---- 多期快照 ---- */
+const snapRowOf = r => ({biz:r.biz||'导入',org:r.org||'OTHER',city:r.city,
+  invite:r.invite||0,arrive:r.arrive||0,hire:r.hire||0,offer:r.offer||0});
+async function loadSnapshots(){
+  if(!state.engine){ state.snapshots=[]; state.snapErr='no-engine'; return; }
+  try{
+    const r=await fetch(state.engine+'/api/snapshots',{cache:'no-store'});
+    const j=await r.json();
+    state.snapshots=(j.ok&&j.snapshots)?j.snapshots:[];
+    state.snapErr=j.ok?'':(j.error||'读快照失败');
+  }catch(e){ state.snapshots=[]; state.snapErr=e.message||'连不上本地服务'; return; }
+
+  // 快照 → 可选数据集。同一天重传过（savedAt 变了）必须覆盖旧内容，
+  // 否则看到的还是上一版数字（昨天传了新一期却像没生效，就是这个原因之一）
+  let changed=false;
+  state.snapshots.forEach(s=>{
+    const key='snap'+s.date;
+    const rows=(s.rows||[]).map(snapRowOf);
+    const old=WORK[key];
+    if(!old){
+      WORK[key]={label:`快照 ${s.date}`,savedAt:s.savedAt||'',note:'由本地快照载入，刷新后仍在；数字可继续修改。',
+        bizOf:new Set(rows.map(r=>r.biz)).size>1,rows};
+      changed=true;
+    }else if((old.savedAt||'')!==(s.savedAt||'')){
+      old.rows=rows; old.savedAt=s.savedAt||'';
+      old.bizOf=new Set(rows.map(r=>r.biz)).size>1;
+      delete old.__offerCol;   // 同一天重传，口径标记要重算
+      changed=true;
+    }
+  });
+  $('#datasetSel').innerHTML=Object.entries(WORK).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+  $('#datasetSel').value=state.ds;
+
+  if(state.snapshots.length && !state.snapBooted){
+    const last=state.snapshots[state.snapshots.length-1];
+    state.ds='snap'+last.date; state.biz='全部'; state.A=[]; state.B=[];
+    state.snapBooted=true;
+    renderAll();
+    return;
+  }
+  state.snapBooted=true;
+  if(changed) renderAll();
+  else if(state.tab==='analysis') renderTrend();
+}
+async function saveSnapshot(){
+  if(!state.engine && !(await probeEngine())){ toast('快照存在本机数据目录，需要先启动识别服务'); return; }
+  const date=$('#snapDate').value;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('先选一个日期'); return; }
+  const rows=curDS().rows.map(r=>({biz:r.biz,org:r.org,city:r.city,invite:r.invite||0,arrive:r.arrive||0,hire:r.hire||0,offer:r.offer||0}));
+  try{
+    const r=await fetch(state.engine+'/api/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({date,label:curDS().label,rows})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'保存失败');
+    await loadSnapshots();
+    state.tab='analysis'; renderAll();
+    toast(`已存快照 ${date}：${j.rows} 行，趋势图已更新`);
+  }catch(e){ toast(e.message||'保存失败'); }
+}
+async function delSnapshot(date){
+  if(!state.engine) return;
+  try{
+    await fetch(state.engine+'/api/snapshots/'+date,{method:'DELETE'});
+    await loadSnapshots(); renderAll(); toast('已删除 '+date);
+  }catch(e){ toast('删除失败'); }
+}
+
+/* 顶部「当前数据是哪一期」——避免把内置示例当成自己刚传的那版 */
+function snapWhen(iso){
+  if(!iso) return '';
+  const d=new Date(iso);
+  if(isNaN(d.getTime())) return '';
+  return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function renderDsBanner(){
+  const box=$('#dsBanner'); if(!box) return;
+  const ds=curDS(), n=(ds.rows||[]).length, key=String(state.ds||'');
+  const newest=(state.snapshots||[]).slice().sort((a,b)=>a.date<b.date?-1:1).pop();
+  let cls='', tag='内置示例', body='', act='';
+
+  if(key.indexOf('snap')===0){
+    const when=snapWhen(ds.savedAt);
+    tag='本地快照';
+    body=`当前分析的是 <b>快照 ${esc(key.slice(4))}</b>（${n} 行${when?`，${esc(when)} 存`:''}）`+
+      `。本地共 <b>${(state.snapshots||[]).length} 期</b>，下面「多期趋势」就是按这几期画的。`;
+    act='<button data-godata="1">再传一期</button>';
+  }else if(key.indexOf('ocr')===0){
+    tag='刚识别';
+    body=`当前是<b>刚识别的这一版</b>（${n} 行），已自动存为快照（同一天再传会覆盖当天那期）。`+
+      (state.snapErr?`<br>但快照列表没读到：${esc(state.snapErr)}`:'');
+    act='<button data-godata="1">再传一期</button>';
+  }else{
+    cls=' warn';
+    const why = state.snapErr==='no-engine'
+      ? '本地识别服务没起来，读不到快照目录。'
+      : state.snapErr ? `读快照出错：${esc(state.snapErr)}。`
+      : '本地还没有任何快照。';
+    body=`当前是<b>内置示例「${esc(ds.label)}」</b>，<b>不是你上传的数据</b>。${why}`+
+      `到「数据与图片」传一张截图，识别完会自动存一期，趋势图也会出来。`;
+    act='<button data-godata="1">去上传一期</button>';
+  }
+  // 有比当前更新的快照：给个一键切过去
+  if(newest && key!=='snap'+newest.date && key.indexOf('snap')===0){
+    act=`<button data-usesnap="${esc(newest.date)}">切到最新 ${esc(newest.date.slice(5))}</button>`+act;
+  }
+  box.className='dsbanner'+cls;
+  box.innerHTML=`<span class="tagi">${tag}</span><div style="flex:1;min-width:240px">${body}</div><div class="act">${act}</div>`;
+}
+
+function renderTrend(){  const box=$('#trend'), chips=$('#trendChips'), note=$('#trendNote');
+  const list=(state.snapshots||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
+  if(!list.length){
+    chips.innerHTML=''; note.textContent='';
+    box.innerHTML=`<div class="empty">还没有快照，所以这里画不出趋势。<br>
+      到「数据与图片」传一张截图 → 识别完会自动存一期（同一天再传会覆盖当天那期）。<br>
+      存到两期以上，这里就有折线；快照存在本机用户目录，升级/覆盖安装不会丢。</div>`+
+      `<div style="text-align:center;margin-top:10px"><button class="btn" data-godata="1">去上传一期</button></div>`;
+    return;
+  }
+  note.textContent=`共 ${list.length} 期` + (list.length<2?'（只 1 期，存第二期才出折线）':'');
+  const metric=state.trendMetric;
+  chips.innerHTML=[['rate','入职率'],['arrive','到面人数'],['hire','入职人数']]
+    .map(([k,t])=>`<button class="chip ${metric===k?'on':''}" data-tm="${k}">${t}</button>`).join('');
+  chips.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{ state.trendMetric=b.dataset.tm; renderTrend(); });
+
+  // 业务线分开画
+  const RANK={'京东秒送':0,'小象超市':1,'淘宝闪购':2};
+  const COLOR={'京东秒送':'#165dff','小象超市':'#722ed1','淘宝闪购':'#12b5b0'};
+  const bizSet=new Set();
+  list.forEach(s=>(s.rows||[]).forEach(r=>{ if(r.biz) bizSet.add(r.biz); }));
+  const bizs=[...bizSet]
+    .filter(b=>Math.max(...list.map(s2=>agg((s2.rows||[]).filter(r=>r.biz===b), s2).arrive))>=20)  // 到面太少的线不画，避免噪声
+    .sort((a,b)=>(RANK[a]??9)-(RANK[b]??9)).slice(0,3);
+  // 样本都太小（比如只传了一两个城市）时不要留空图，退回「到面最多的前 3 条」
+  if(!bizs.length){
+    [...bizSet]
+      .map(b=>[b,Math.max(...list.map(s2=>agg((s2.rows||[]).filter(r=>r.biz===b), s2).arrive))])
+      .sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([b])=>bizs.push(b));
+  }
+  const colorOf=b=>COLOR[b]||'#8a929e';
+
+  const pts=list.map(s=>({
+    date:s.date,
+    stats:Object.fromEntries(bizs.map(b=>[b,agg((s.rows||[]).filter(r=>r.biz===b), s)]))
+  }));
+  const pick=st=> metric==='rate'? st.hireRate : metric==='arrive'? st.arrive : st.hire;
+  const allVals=[];
+  pts.forEach(p=>bizs.forEach(b=>allVals.push(pick(p.stats[b]))));
+  const maxV=Math.max(...allVals, metric==='rate'?0.05:1)*1.18;
+  const W=760,H=260,pl=58,pr=26,pt=26,pb=48;
+  const x=i=>pts.length===1? (pl+W-pr)/2 : pl+(i/(pts.length-1))*(W-pl-pr);
+  const y=v=>H-pb-(v/maxV)*(H-pt-pb);
+  const fmt=v=> metric==='rate'? pct(v) : num(v);
+
+  let g='';
+  for(let i=0;i<=4;i++){
+    const yy=pt+(H-pt-pb)*i/4, v=maxV*(1-i/4);
+    g+=`<line x1="${pl}" y1="${yy}" x2="${W-pr}" y2="${yy}" stroke="#eef1f6"/>`;
+    g+=`<text x="${pl-8}" y="${yy+4}" text-anchor="end" font-size="10.5" fill="#8a929e">${metric==='rate'?(v*100).toFixed(0)+'%':Math.round(v)}</text>`;
+  }
+  bizs.forEach((b,bi)=>{
+    const vals=pts.map(p=>pick(p.stats[b]));
+    const c=colorOf(b);
+    // 多条线末端数值挨得近时上下错开，避免标签糊在一起
+    const dy=bizs.length>1 ? (bi-(bizs.length-1)/2)*14 : 0;
+    if(pts.length>1){
+      g+=`<path d="${vals.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    }
+    vals.forEach((v,i)=>{
+      g+=`<circle cx="${x(i)}" cy="${y(v)}" r="4.5" fill="${c}"/>`;
+      if(bizs.length===1 || i===vals.length-1 || pts.length<=2){
+        const ty=Math.max(pt+10, Math.min(H-pb-6, y(v)-11-dy));
+        // 首尾贴边，标签往里收，避免被裁掉
+        const edge=i===0?'start':i===vals.length-1?'end':'middle';
+        const tx=i===0?x(i)+6:i===vals.length-1?x(i)-6:x(i);
+        g+=`<text x="${tx}" y="${ty}" text-anchor="${edge}" font-size="11" fill="${c}">${fmt(v)}</text>`;
+      }
+    });
+  });
+  pts.forEach((p,i)=>{
+    g+=`<text x="${x(i)}" y="${H-pb+20}" text-anchor="middle" font-size="10.5" fill="#8a929e">${esc(p.date.slice(5))}</text>`;
+  });
+  const legend=bizs.map(b=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;font-size:12px;color:var(--ink2)">
+      <i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${colorOf(b)}"></i>${esc(b)}</span>`).join('');
+  box.innerHTML=`<div style="margin-bottom:6px">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg>`;
+
+  const headCells=bizs.map(b=>`<th style="text-align:right">${esc(b)}</th>`).join('');
+  const rowsHtml=pts.map((p)=>{
+    const cells=bizs.map(b=>`<td class="num" style="font-weight:600">${fmt(pick(p.stats[b]))}</td>`).join('');
+    let diff='—';
+    if(bizs.length>=2){
+      const d=pick(p.stats[bizs[0]])-pick(p.stats[bizs[1]]);
+      diff=(d>=0?'+':'')+(metric==='rate'?(d*100).toFixed(1)+'pp':num(d));
+    }
+    return `<tr><td>${esc(p.date)}</td>${cells}<td class="num">${diff}</td>
+      <td style="text-align:right"><button class="btn" style="height:24px;padding:0 8px" data-sdel="${esc(p.date)}">删除</button></td></tr>`;
+  }).join('');
+  box.innerHTML+=`<div class="scroll-x" style="margin-top:12px"><table class="tb">
+    <thead><tr><th>截止日期</th>${headCells}<th style="text-align:right">差值</th><th></th></tr></thead>
+    <tbody>${rowsHtml}</tbody></table></div>`;
+  box.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>delSnapshot(b.dataset.sdel));
+}
+
+/* =========================================================
+   渲染：对比
+   ========================================================= */
+function dimKey(){ return state.cmpDim==='biz' ? 'biz' : 'org'; }
+function dimValues(){
+  if(state.cmpDim==='biz' && curDS().bizOf) return bizList();
+  return allOrgs();
+}
+function initAB(){
+  const vals=dimValues();
+  if(!vals.length) return;
+  const pref = state.cmpDim==='biz' ? ['京东秒送','小象超市'] : ['LYD','PH'];
+  state.A=state.A.filter(o=>vals.includes(o));
+  state.B=state.B.filter(o=>vals.includes(o));
+  if(!state.A.length){
+    state.A=[pref.find(v=>vals.includes(v))||vals[0]];
+  }
+  if(!state.B.length){
+    state.B=[pref.find(v=>vals.includes(v)&&!state.A.includes(v))||vals.find(v=>!state.A.includes(v))||vals[0]];
+  }
+  if(state.A.join()===state.B.join() && vals.length>1){
+    const other=vals.find(o=>o!==state.A[0]);
+    if(other) state.B=[other];
+  }
+}
+function renderChips(){
+  const vals=dimValues();
+  const k=dimKey();
+  const build=(which)=>{
+    return vals.map(o=>{
+      const on=state[which].includes(o);
+      const n=agg(curDS().rows.filter(r=>r[k]===o&&(state.cmpDim==='biz'||state.biz==='全部'||r.biz===state.biz))).arrive;
+      const label=state.cmpDim==='biz' ? esc(o) : `${esc(o)} · ${esc(orgLabel(o))}`;
+      const color=state.cmpDim==='biz' ? '#5b6472' : orgColor(o);
+      return `<button class="chip ${on?'on':''}" data-g="${which}" data-o="${esc(o)}"><span style="display:inline-block;width:6px;height:6px;border-radius:2px;background:${color};margin-right:6px;vertical-align:1px"></span>${label}<span class="muted" style="margin-left:6px">n=${num(n)}</span></button>`;
+    }).join('');
+  };
+  $('#chipsA').innerHTML=build('A');
+  $('#chipsB').innerHTML=build('B');
+  $('#groupAName').textContent=state.A.join(' + ')||'A 组';
+  $('#groupBName').textContent=state.B.join(' + ')||'B 组';
+  document.querySelectorAll('[data-dim]').forEach(b=>b.classList.toggle('on',b.dataset.dim===state.cmpDim));
+  const note=$('#dimNote');
+  if(note){
+    if(state.cmpDim==='biz'){
+      const a=agg(curDS().rows.filter(r=>r.biz===state.A[0])), b=agg(curDS().rows.filter(r=>r.biz===state.B[0]));
+      note.innerHTML=`正在对比：<b>${esc(state.A.join('+')||'—')}</b>（到面 ${num(a.arrive)}） vs <b>${esc(state.B.join('+')||'—')}</b>（到面 ${num(b.arrive)}），两条线都是同一张表的同期口径。`;
+    }else{
+      const mixed=curDS().bizOf && state.biz==='全部' && bizList().length>1;
+      note.innerHTML=mixed
+        ? `<span class="pill warn">口径提示</span> 主体之间的到面里混着不同业务线（比如渌源达含秒送+小象，PH 只有秒送），直接比会失真。<button class="btn" style="height:25px;padding:0 10px;margin-left:6px" data-fixbiz="京东秒送">先筛到京东秒送再比</button>`
+        : '主体之间对比：同一业务线内比不同供应商，口径一致。';
+    }
+  }
+  document.querySelectorAll('[data-g]').forEach(el=>el.onclick=()=>{
+    const g=el.dataset.g,o=el.dataset.o;
+    const arr=state[g];
+    state[g]=arr.includes(o)? arr.filter(x=>x!==o) : [...arr,o];
+    if(!state[g].length) state[g]=[o];
+    renderAll();
+  });
+  $('#cmpScope').textContent = `${curDS().label}${(state.cmpDim==='biz'||state.biz==='全部')?'':' · '+state.biz} · 按${state.cmpDim==='biz'?'业务线':'主体'}对比`;
+}
+function rowsOfGroup(g){
+  const set=new Set(state[g]);
+  const k=dimKey();
+  return curDS().rows.filter(r=>set.has(r[k])&&(state.cmpDim==='biz'||state.biz==='全部'||r.biz===state.biz));
+}
+function renderCompare(){
+  const ra=rowsOfGroup('A'), rb=rowsOfGroup('B');
+  const A=agg(ra), B=agg(rb);
+  const nameA=state.A.join('+'), nameB=state.B.join('+');
+  const citiesA=new Set(ra.map(r=>r.city)).size, citiesB=new Set(rb.map(r=>r.city)).size;
+  const diff=A.hireRate-B.hireRate;
+  const ratio=B.hireRate>0? A.hireRate/B.hireRate : null;
+
+  $('#cmpKpis').innerHTML=[
+    {lab:`${nameA} 入职率`,val:pct(A.hireRate),foot:`${num(A.hire)}/${num(A.arrive)} 人 · ${citiesA} 城`,cls:''},
+    {lab:`${nameB} 入职率`,val:pct(B.hireRate),foot:`${num(B.hire)}/${num(B.arrive)} 人 · ${citiesB} 城`,cls:''},
+    {lab:'差值',val:pp(diff),foot: ratio?`${nameA} 是 ${nameB} 的 ${ratio.toFixed(2)} 倍`:'对照方入职率为 0',cls:diff>0?'up':(diff<0?'down':'')},
+    {lab:'到面样本',val:`${num(A.arrive)} / ${num(B.arrive)}`,foot:`${nameA} / ${nameB}`,cls:''}
+  ].map(c=>`<div class="kpi"><div class="lab"><span>${c.lab}</span>${c.cls?`<span class="pill ${c.cls}">${diff>0?'前者更高':'后者更高'}</span>`:''}</div><div class="val" style="font-size:22px">${c.val}</div><div class="foot">${c.foot}</div></div>`).join('');
+
+  const metrics=[
+    {k:'到面人数',a:num(A.arrive),b:num(B.arrive),d:(A.arrive-B.arrive),unit:'人'},
+    {k:'入职人数',a:num(A.hire),b:num(B.hire),d:(A.hire-B.hire),unit:'人'},
+    {k:'入职率',a:pct(A.hireRate),b:pct(B.hireRate),d:diff*100,unit:'pp'},
+    {k:'邀约到面率',a:A.arriveRate==null?'—':pct(A.arriveRate),b:B.arriveRate==null?'—':pct(B.arriveRate),d:(A.arriveRate!=null&&B.arriveRate!=null)?(A.arriveRate-B.arriveRate)*100:null,unit:'pp'},
+    {k:'覆盖城市数',a:citiesA,b:citiesB,d:citiesA-citiesB,unit:'个'},
+    {k:'城市均到面',a:A.arrive/Math.max(citiesA,1)>=0?(A.arrive/Math.max(citiesA,1)).toFixed(0):'—',b:(B.arrive/Math.max(citiesB,1)).toFixed(0),d:null,unit:'人'}
+  ];
+  $('#cmpTable').innerHTML=`<thead><tr><th>指标</th><th style="text-align:right">${esc(nameA)}</th><th style="text-align:right">${esc(nameB)}</th><th style="text-align:right">差值</th></tr></thead><tbody>`+
+    metrics.map(m=>{
+      let dTxt='—',color='var(--ink3)';
+      if(m.d!=null&&!isNaN(m.d)){
+        dTxt=m.unit==='pp'? (m.d>=0?'+':'')+m.d.toFixed(1)+'pp' : (m.d>0?'+':'')+m.d+(m.unit==='人'?' 人':(m.unit==='个'?' 个':''));
+        color = m.d>0?'var(--red)':(m.d<0?'var(--green)':'var(--ink3)');
+        if(m.k==='入职率') color = m.d>0?'var(--red)':(m.d<0?'var(--green)':'var(--ink3)');
+      }
+      return `<tr><td>${m.k}</td><td class="num">${m.a}</td><td class="num">${m.b}</td><td class="num" style="color:${color};font-weight:600">${dTxt}</td></tr>`;
+    }).join('')+`</tbody>`;
+
+  // 同城正面对照
+  const mapA=new Map(ra.map(r=>[r.city,{...r,rate:rowRate(r)}]));
+  const shared=[...new Set(rb.map(r=>r.city))].filter(c=>mapA.has(c)).map(c=>({c,a:mapA.get(c),b:rb.filter(r=>r.city===c)}));
+  if(!shared.length){
+    $('#cityTable').innerHTML='<tbody><tr><td class="muted">两组没有重合城市，无法做同城对照。可改为比较同一城市下的不同主体。</td></tr></tbody>';
+  }else{
+    $('#cityTable').innerHTML=`<thead><tr><th>城市</th><th>${esc(nameA)}</th><th>${esc(nameB)}</th><th style="text-align:right">差值</th></tr></thead><tbody>`+
+      shared.map(s=>{
+        const b=agg(s.b), d=s.a.rate-b.hireRate;
+        return `<tr><td><b>${esc(s.c)}</b></td>
+          <td class="num">${pct(s.a.rate)} <span class="muted">n=${s.a.arrive}</span></td>
+          <td class="num">${pct(b.hireRate)} <span class="muted">n=${b.arrive}</span></td>
+          <td class="num" style="font-weight:600;color:${d>0?'var(--red)':(d<0?'var(--green)':'var(--ink3)')}">${(d>=0?'+':'')+(d*100).toFixed(1)}pp</td></tr>`;
+      }).join('')+'</tbody>';
+  }
+
+  // 结论
+  const cityStat=(rows)=>{
+    const list=rows.filter(r=>r.arrive>0).map(r=>({...r,rate:rowRate(r)})).sort((x,y)=>y.rate-x.rate);
+    return list;
+  };
+  const la=cityStat(ra), lb=cityStat(rb);
+  const bestOf=(l)=>l[0], worstOf=(l)=>l[l.length-1];
+  const small = A.arrive<30 || B.arrive<30;
+  const lines=[];
+  lines.push(`【结论】${curDS().label}${(state.cmpDim==='biz'||state.biz==='全部')?'':'（'+state.biz+'）'} · 按${state.cmpDim==='biz'?'业务线':'主体'}对比`);
+  lines.push(`${nameA}（${citiesA} 城 · ${ra.length} 行）：到面 ${num(A.arrive)} 人、入职 ${num(A.hire)} 人，入职率 ${pct(A.hireRate)}。`);
+  lines.push(`${nameB}（${citiesB} 城 · ${rb.length} 行）：到面 ${num(B.arrive)} 人、入职 ${num(B.hire)} 人，入职率 ${pct(B.hireRate)}。`);
+  lines.push(`差值：${nameA}${diff>=0?'高':'低'} ${Math.abs(diff*100).toFixed(1)} 个百分点`+
+    (ratio?`（约为${nameB}的 ${ratio.toFixed(2)} 倍）`:'')+'。');
+  if(la.length){
+    const b=bestOf(la), w=worstOf(la);
+    lines.push(`${nameA}内最高：${b.city} ${pct(b.rate)}（n=${b.arrive}${b.arrive<30?'，样本小':''}）；最低：${w.city} ${pct(w.rate)}（n=${w.arrive}${w.arrive<30?'，样本小':''}）。`);
+  }
+  if(lb.length){
+    const b=bestOf(lb), w=worstOf(lb);
+    lines.push(`${nameB}内最高：${b.city} ${pct(b.rate)}（n=${b.arrive}${b.arrive<30?'，样本小':''}）；最低：${w.city} ${pct(w.rate)}（n=${w.arrive}${w.arrive<30?'，样本小':''}）。`);
+  }
+  if(shared.length){
+    const wins=shared.filter(s=>s.a.rate>agg(s.b).hireRate).length;
+    lines.push(`同城对照：${shared.length} 个重合城市中${nameA}赢 ${wins} 个，占比 ${pct(wins/shared.length,0)}。`);
+  }
+  lines.push('');
+  if(small){
+    lines.push(`注意：${A.arrive<30?nameA:''}${A.arrive<30&&B.arrive<30?'、':''}${B.arrive<30?nameB:''}到面不足 30 人，比例极易被个别人选带偏，建议先补样本再下结论。`);
+  }
+  lines.push(`样本：${nameA} ${num(A.arrive)} 人、${nameB} ${num(B.arrive)} 人，合计 ${num(A.arrive + B.arrive)} 人。`);
+  $('#conclusion').textContent=lines.join('\n');
+}
+
+/* =========================================================
+   渲染：数据
+   ========================================================= */
+function renderDataTable(){
+  const ds=curDS();
+  const rows=ds.rows;
+  $('#rowCount').textContent=`${rows.length} 行 · ${new Set(rows.map(r=>r.city)).size} 城`;
+  const head=`<thead><tr>
+      <th>业务线</th><th>主体</th><th>城市</th>
+      <th style="text-align:right">邀约</th><th style="text-align:right">到面</th>
+      <th style="text-align:right">入职</th><th style="text-align:right">入职跑单</th>
+      <th style="text-align:right">入职率</th><th>核对</th><th></th>
+    </tr></thead>`;
+  const body=rows.map((r,i)=>`<tr>
+      <td class="muted" style="font-size:12px">${esc(r.biz)}</td>
+      <td><select class="cell sel" data-i="${i}" data-f="org" title="主体">${['LYD','PH','ZDD','GX','CT','OTHER'].map(o=>`<option value="${o}"${r.org===o?' selected':''}>${o} ${orgLabel(o)}</option>`).join('')}</select></td>
+      <td><input class="cell name" data-i="${i}" data-f="city" value="${esc(cityUnknown(r)&&(r.city==='?'||r.city==='？')?'':r.city)}" placeholder="未识别城市"></td>
+      <td class="num"><input class="cell" data-i="${i}" data-f="invite" value="${r.invite||0}"></td>
+      <td class="num"><input class="cell" data-i="${i}" data-f="arrive" value="${r.arrive||0}"></td>
+      <td class="num"><input class="cell" data-i="${i}" data-f="hire" value="${r.hire||0}"></td>
+      <td class="num"><input class="cell" data-i="${i}" data-f="offer" value="${r.offer||0}"></td>
+      <td class="num" style="font-weight:600">${r.arrive?pct(hireOf(r)/r.arrive):'—'}</td>
+      <td>${(r.flags&&r.flags.length)?`<span class="pill warn" title="${esc(r.flags.join('、'))}">待核 ${r.flags.length}</span>`:'<span class="muted" style="font-size:11px">—</span>'}</td>
+      <td><button class="btn" style="height:26px;padding:0 8px;color:#d93843" data-del="${i}">×</button></td>
+    </tr>`).join('');
+  $('#dataTable').innerHTML=head+'<tbody>'+body+'</tbody>';
+  $('#dataTable').querySelectorAll('input.cell,select.cell').forEach(inp=>{
+    inp.onchange=()=>{
+      const i=+inp.dataset.i, f=inp.dataset.f;
+      if(f==='city'){ rows[i].city=inp.value.trim()||'?'; }
+      else if(f==='org'){ rows[i].org=inp.value; }
+      else{
+        const v=Math.max(0,Math.round(Number(inp.value.replace(/[^\d.-]/g,''))||0));
+        rows[i][f]=v;
+      }
+      delete rows[i].flags;
+      delete curDS().__offerCol;    // 手工改了面单/入职数，重算「本表有没有面单口径」
+      renderAll(); if(state.tab==='data') renderDataTable();
+    };
+  });
+  $('#dataTable').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    rows.splice(+b.dataset.del,1); renderAll(); renderDataTable(); toast('已删除 1 行');
+  });
+  $('#dsNote').innerHTML=esc(ds.note||'');
+}
+
+
+/* =========================================================
+   解析
+   ========================================================= */
+function parseTable(text){
+  const clean=text.replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/[，]/g,',');
+  const lines=clean.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const out=[];
+  for(const line of lines){
+    if(/城市|主体|业务线/.test(line) && /到面|入职/.test(line)) continue;   // 表头
+    if(/^[-—=\s|]+$/.test(line)) continue;
+    let cells=line.split(/\t|\s*\|\s*|,|\s{2,}|\s+/).filter(Boolean);
+    if(cells.length<3) continue;
+    // 去掉行首序号
+    if(/^\d{1,2}$/.test(cells[0]) && cells.length>3 && /[\u4e00-\u9fa5A-Za-z]/.test(cells[1])) cells=cells.slice(1);
+    const ints=[],percs=[]; let org=null,city=null,biz=null;
+    cells.forEach(c=>{
+      if(/^\d+(\.\d+)?%$/.test(c)){percs.push(parseFloat(c));return;}
+      if(/^[\d,]+(\.\d+)?$/.test(c) && !/[\u4e00-\u9fa5]/.test(c)){
+        ints.push(parseInt(c.replace(/,/g,''),10));return;
+      }
+      if(/^(PY|LYD|PH|ZDD|GX|CT)$/i.test(c)){org=normOrg(c);return;}
+      const mc=c.match(/^([\u4e00-\u9fa5]{2,4})\s*(渌源达|禄源达|派珩|冠兴|驰通|准点达|LYD|PH|ZDD|GX|CT)$/i);
+      if(mc){ if(!city) city=mc[1]; org=org||normOrg(mc[2]); return; }
+      if(/渌源达|禄源达|派珩|冠兴|驰通|准点达|自营/.test(c)&&c.length<=6){org=normOrg(c);return;}
+      if(/秒送|小象|闪购|买菜/.test(c)){biz=/闪购/.test(c)?'淘宝闪购':/小象/.test(c)?'小象超市':'京东秒送';return;}
+      if(/[\u4e00-\u9fa5]{2,}/.test(c)&&!city){city=c;return;}
+    });
+    // 城市名尾部带主体，如 北京PH
+    if(city){
+      const m=city.match(/^([\u4e00-\u9fa5]{2,6})\s*(LYD|PH|ZDD|GX|CT)$/i);
+      if(m){city=m[1];org=org||normOrg(m[2]);}
+      city=city.replace(/^(城市|主体)/,'').trim();
+    }
+    if(!city||!ints.length) continue;
+    if(/^(合计|总计|小计|全部|总和)/.test(city)) continue;
+    let invite=0,arrive=0,hire=0,offer=0;
+    if(ints.length>=4){[invite,arrive,hire,offer]=ints;}
+    else if(ints.length===3){
+      if(percs.length>=3||ints[0]>=ints[1]&&ints[1]>=ints[2]){[invite,arrive,hire]=ints;offer=0;}
+      else {[arrive,hire,offer]=ints;}
+    }else if(ints.length===2){[arrive,hire]=ints;}
+    else continue;
+    if(!hire && arrive && percs.length){ hire=Math.round(arrive*percs[percs.length-1]/100); }
+    if(!arrive&&!hire) continue;
+    out.push({biz:biz||curDS().biz||'导入',org:org||'OTHER',city,invite,arrive,hire,offer});
+  }
+  return out;
+}
+
+/* =========================================================
+   导出 / 复制
+   ========================================================= */
+function exportCSV(){
+  const rows=curDS().rows;
+  const head=['业务线','主体','城市','邀约','到面','入职人数(原表)','面单','计入入职','入职率'];
+  const lines=[head.join(',')].concat(rows.map(r=>{
+    const hv=hireOf(r);
+    return [r.biz,orgLabel(r.org),r.city,r.invite||0,r.arrive||0,r.hire||0,r.offer||0,hv,r.arrive?(hv/r.arrive*100).toFixed(1)+'%':''].join(',');
+  }));
+  const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`入职漏斗_${curDS().label.replace(/[\\/:*?"<>|]/g,'')}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('已导出 CSV');
+}
+async function copyConclusion(){
+  const t=$('#conclusion').textContent;
+  try{ await navigator.clipboard.writeText(t); toast('结论已复制'); }
+  catch(e){
+    const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+    try{document.execCommand('copy');toast('结论已复制');}catch(err){toast('复制失败，请手动选中');}
+    ta.remove();
+  }
+}
+
+/* =========================================================
+   图片 / OCR
+   ========================================================= */
+function setImage(file){
+  if(!file) return;
+  if(state.img) URL.revokeObjectURL(state.img);
+  state.img=URL.createObjectURL(file);
+  state.imgFile=file;
+  $('#dropInner').innerHTML=`<img src="${state.img}" alt="预览"><span>${esc(file.name)}　已就绪</span>`;
+}
+/* ---- 本地识别服务（server.js + ocr.js） ---- */
+const API_BASE='http://127.0.0.1:8791';
+async function pingBase(base){
+  try{
+    const r=await fetch(base+'/api/ping',{cache:'no-store'});
+    if(!r.ok) return false;
+    const j=await r.json();
+    return !!j.ok;
+  }catch(e){ return false; }
+}
+async function probeEngine(){
+  const pill=$('#enginePill');
+  // 先连「当前页面所在的服务」：软件里是 iframe，origin 就是本实例的端口。
+  // 若先试 8791，本机残留的旧实例（占着 8791）会被先连上 → 读到它的空快照/旧数据。
+  const bases=[];
+  if(/^https?:$/.test(location.protocol)) bases.push(location.origin);
+  if(bases.indexOf(API_BASE)<0) bases.push(API_BASE);
+  for(const b of bases){
+    if(await pingBase(b)){
+      state.engine=b;
+      pill.textContent='本地识别已就绪'; pill.className='pill down';
+      pill.title='识别在本机运行，不联网';
+      $('#ocrHint').textContent='首次识别约 10–25 秒，之后会快一些';
+      loadSnapshots().then(()=>{ if(state.tab==='analysis') renderTrend(); });
+      return true;
+    }
+  }
+  state.engine=null;
+  const isLocal=/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  if(!isLocal){
+    pill.textContent='在线版不含识图'; pill.className='pill warn';
+    pill.title='识图需要识别引擎在本机运行';
+    $('#ocrHint').textContent='在线版没有识别引擎：把表格文字粘到下面解析即可，或用本机版识图';
+    return false;
+  }
+  pill.textContent='识别服务未启动（点此重试）'; pill.className='pill warn';
+  pill.title='双击一次「启动识别.bat」，服务会常驻，本页刷新即可识别';
+  $('#ocrHint').textContent='双击一次「启动识别.bat」→ 服务常驻，之后任何页面都能识别';
+  return false;
+}
+
+async function runOCR(){
+  const btn=$('#btnOCR');
+  if(!state.imgFile){toast('先拖一张截图进来');return;}
+  if(!state.engine && !(await probeEngine())){toast('识别服务没在跑：双击一次「启动识别.bat」，之后这页就能识别');return;}
+  const label=btn.textContent;
+  btn.disabled=true;
+  const t0=Date.now();
+  const timer=setInterval(()=>{ btn.textContent=`识别中 ${Math.round((Date.now()-t0)/1000)}s`; },1000);
+  btn.textContent='识别中…';
+  try{
+    const blob=state.imgFile;
+    const r=await fetch(state.engine+'/api/ocr',{method:'POST',headers:{'Content-Type':blob.type||'image/jpeg'},body:blob});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'识别失败');
+    if(!j.rows){
+      $('#ocrText').value=j.text||'';
+      toast((j.warnings&&j.warnings[0])||'没定位到表格，原文已放进文本框');
+      return;
+    }
+    $('#ocrText').value=j.tsv;
+    const flat=j.tables.flatMap(t=>t.rows.map(x=>({...x,biz:t.biz})));
+    const fixed=applyPrior(flat);
+    const flagged=flat.filter(x=>x.flags&&x.flags.length).length;
+
+    // 识别结果单独成一份数据集，避免和上一期混算
+    const stamp=new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const key='ocr'+Date.now();
+    WORK[key]={
+      label:`识别数据 ${stamp}`,
+      note:'由截图识别生成，数字与主体请对照原图核对；带「待核」的行需要人工确认。',
+      bizOf:new Set(flat.map(r=>r.biz)).size>1,
+      rows:flat.map(r=>({biz:r.biz||'导入',org:r.org||'OTHER',city:r.city,
+        invite:r.invite||0,arrive:r.arrive||0,hire:r.hire||0,offer:r.offer||0,
+        flags:r.flags,confidence:r.confidence}))
+    };
+    if(!WORK[key].bizOf) WORK[key].rows.forEach(r=>r.biz=r.biz||'导入');
+    $('#datasetSel').innerHTML=Object.entries(WORK).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+    state.ds=key; state.biz='全部'; state.A=[]; state.B=[];
+    state.tab='analysis'; renderAll();
+    // 自动落一份快照，刷新/重开也不会丢
+    const today=new Date().toLocaleDateString('sv');
+    fetch(state.engine+'/api/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({date:today,label:`识别数据 ${stamp}`,rows:WORK[key].rows})})
+      .then(r=>r.json()).then(j=>{ if(!j.ok) throw new Error(j.error||'存快照失败'); return loadSnapshots(); })
+      .catch(err=>toast(`识别好了，但这一期没存成快照：${err.message||err}（趋势图会缺这一期）`,6200));
+    toast(`识别 ${j.rows} 行（${(j.ms/1000).toFixed(0)}s），已生成新数据集「识别数据 ${stamp}」`+
+      (fixed?`；${fixed} 行主体按上期补全`:'')+(flagged?`；${flagged} 行待核`:''),6200);
+  }catch(e){
+    toast(e.message||'识别失败，可改用系统“提取文字”粘贴');
+  }finally{
+    clearInterval(timer);
+    btn.disabled=false; btn.textContent=label;
+  }
+}
+/* =========================================================
+   总渲染
+   ========================================================= */
+function renderAll(){
+  const ds=curDS();
+  if(!ds.bizOf) state.biz='全部';
+  else if(state.biz!=='全部' && !bizList().includes(state.biz)) state.biz='全部';
+  if(state.cmpDim==='biz' && !ds.bizOf) state.cmpDim='org';
+  initAB();
+  $('#datasetSel').value=state.ds;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===state.tab));
+  ['analysis','compare','data'].forEach(v=>$('#view-'+v).style.display = state.tab===v?'':'none');
+  if(state.tab==='analysis'){
+    renderDsBanner(); renderFilter(); renderKPIs(); renderFunnel(); renderOrgBars(); renderRank(); renderTrend(); renderScatter();
+  }else if(state.tab==='compare'){
+    renderChips(); renderCompare();
+  }else{
+    renderDataTable();
+  }
+}
+
+/* =========================================================
+   事件绑定
+   ========================================================= */
+$('#datasetSel').innerHTML=Object.entries(WORK).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+$('#datasetSel').onchange=e=>{ state.ds=e.target.value; state.biz='全部'; state.A=[]; state.B=[]; renderAll(); };
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-dim]');
+  if(d){ state.cmpDim=d.dataset.dim; state.A=[]; state.B=[]; renderAll(); return; }
+  const f=e.target.closest('[data-fixbiz]');
+  if(f){ state.biz=f.dataset.fixbiz; renderAll(); return; }
+  if(e.target.closest('[data-godata]')){ state.tab='data'; renderAll(); return; }
+  const us=e.target.closest('[data-usesnap]');
+  if(us){ state.ds='snap'+us.dataset.usesnap; state.biz='全部'; state.A=[]; state.B=[]; renderAll(); return; }
+});
+$('#tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tab]'); if(!b) return;
+  state.tab=b.dataset.tab; renderAll();
+});
+$('#btnGoData').onclick=()=>{ state.tab='data'; renderAll(); };
+$('#btnExport').onclick=exportCSV;
+$('#btnCopy').onclick=copyConclusion;
+$('#snapDate').value=new Date().toLocaleDateString('sv');
+$('#btnSnap').onclick=saveSnapshot;
+$('#btnAddRow').onclick=()=>{
+  curDS().rows.push({biz:state.biz==='全部'?'导入':state.biz,org:allOrgs()[0]||'OTHER',city:'新城市',invite:0,arrive:0,hire:0,offer:0});
+  renderDataTable(); renderAll(); toast('已新增一行，改完数字即可');
+};
+$('#drop').onclick=()=>$('#fileInput').click();
+$('#fileInput').onchange=e=>setImage(e.target.files[0]);
+$('#drop').addEventListener('dragover',e=>{e.preventDefault();$('#drop').classList.add('over');});
+$('#drop').addEventListener('dragleave',()=>$('#drop').classList.remove('over'));
+$('#drop').addEventListener('drop',e=>{
+  e.preventDefault(); $('#drop').classList.remove('over');
+  const f=e.dataTransfer.files[0]; if(f) setImage(f);
+});
+window.addEventListener('paste',e=>{
+  if(state.tab!=='data') return;
+  const item=Array.from(e.clipboardData?.items||[]).find(i=>i.type.startsWith('image/'));
+  if(item){ setImage(item.getAsFile()); toast('已粘贴图片'); }
+});
+$('#btnOCR').onclick=runOCR;
+$('#btnSample').onclick=()=>{
+  const rows=curDS().rows.slice(0,8);
+  $('#ocrText').value='城市\t主体\t邀约\t到面\t入职人数\t入职面单\n'+rows.map(r=>[r.city,r.org,r.invite,r.arrive,r.hire,r.offer].join('\t')).join('\n');
+  toast('已填入示例，可直接点“解析”');
+};
+// 用当前数据集（通常是上一期已核对的表）推断主体
+// 1) 该城市历史上只有一个主体 → 直接用它
+// 2) 有多个 → 行数一致时，按“到面人数从大到小”排名对齐
+function applyPrior(rows){
+  const prior=new Map();
+  curDS().rows.forEach(r=>{
+    const k=(r.biz||'')+'|'+r.city;
+    if(!prior.has(k)) prior.set(k,[]);
+    prior.get(k).push({org:r.org, arrive:r.arrive||0});
+  });
+  const groups=new Map();
+  rows.forEach(r=>{
+    const k=(r.biz||'')+'|'+r.city;
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(r);
+  });
+  let fixed=0;
+  groups.forEach((list,k)=>{
+    const p=prior.get(k);
+    if(!p||!p.length) return;
+    if(p.length===1 && list.length===1){
+      list.forEach(r=>{
+        if(r.org!==p[0].org){
+          r.org=p[0].org;
+          r.flags=((r.flags||[]).filter(f=>f!=='主体待确认')).concat('主体沿用上期');
+          fixed++;
+        }
+      });
+      return;
+    }
+    if(p.length!==list.length) return;
+    const ps=p.slice().sort((a,b)=>b.arrive-a.arrive);
+    const ls=list.slice().sort((a,b)=>b.arrive-a.arrive);
+    ls.forEach((r,i)=>{
+      if(r.org!==ps[i].org){
+        r.org=ps[i].org;
+        r.flags=((r.flags||[]).filter(f=>f!=='主体待确认')).concat('主体按上期推断');
+        fixed++;
+      }
+    });
+  });
+  return fixed;
+}
+
+function mergeRows(rows){
+  const ds=curDS();
+  const key=r=>[r.org,r.city].join('|');   // 同主体同城市视为同一行
+  const map=new Map(ds.rows.map(r=>[key(r),r]));
+  let upd=0,add=0;
+  rows.forEach(r=>{
+    const k=key(r);
+    if(map.has(k)){
+      const t=map.get(k);
+      Object.assign(t,{invite:r.invite,arrive:r.arrive,hire:r.hire,offer:r.offer});
+      t.flags=r.flags; t.confidence=r.confidence;
+      upd++;
+    }else{
+      ds.rows.push({biz:r.biz||(state.biz==='全部'?'导入':state.biz),org:r.org||'OTHER',city:r.city,
+        invite:r.invite||0,arrive:r.arrive||0,hire:r.hire||0,offer:r.offer||0,flags:r.flags,confidence:r.confidence});
+      add++;
+    }
+  });
+  renderAll();
+  return {upd,add};
+}
+$('#btnParse').onclick=()=>{
+  const rows=parseTable($('#ocrText').value);
+  if(!rows.length){toast('没解析出数据，检查一下分隔符或表头');return;}
+  const {upd,add}=mergeRows(rows);
+  toast(`已合并进「${curDS().label}」：更新 ${upd} 行、新增 ${add} 行`);
+};
+$('#btnParseNew').onclick=()=>{
+  const rows=parseTable($('#ocrText').value);
+  if(!rows.length){toast('没解析出数据，检查一下分隔符或表头');return;}
+  const key='imp'+Date.now();
+  WORK[key]={label:`导入数据 ${new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}`,note:'由图片/文本导入，数字请对照原图核对。',bizOf:new Set(rows.map(r=>r.biz)).size>1,rows};
+  if(!WORK[key].bizOf) rows.forEach(r=>r.biz=r.biz||'导入');
+  $('#datasetSel').innerHTML=Object.entries(WORK).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('');
+  state.ds=key; state.biz='全部'; state.A=[]; state.B=[]; state.tab='analysis';
+  initAB(); renderAll();
+  toast(`已新建数据集，${rows.length} 行`);
+};
+
+// 支持 #compare / #data 直接打开某个视图
+const _hash=(location.hash||'').replace('#','');
+if(['analysis','compare','data'].includes(_hash)) state.tab=_hash;
+renderAll();
+$('#enginePill').style.cursor='pointer';
+$('#enginePill').onclick=()=>{ probeEngine().then(ok=>toast(ok?'已连上本地识别服务':'还是没连上，确认「启动识别.bat」的窗口没被关掉')); };
+probeEngine();
+</script>
+</body>
+</html>

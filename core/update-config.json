@@ -1,0 +1,10 @@
+{
+  "owner": "one1eno",
+  "repo": "hr-data-workbench",
+  "branch": "dist",
+  "timeout": 20000,
+  "github": {
+    "owner": "augustusu962995",
+    "repo": "hr-data-workbench"
+  }
+}

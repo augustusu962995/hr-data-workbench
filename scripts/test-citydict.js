@@ -1,0 +1,66 @@
+// 城市词典与站点名/政策城市解析回归用例
+// 运行：node scripts/test-citydict.js
+'use strict';
+const assert = require('assert');
+const { isKnownCity, parseCityLabel, stripCityNoise, cityFromFileName, normalizeCity } = require('../core/citydict');
+const { pairScore } = require('../core/sitediff');
+
+let pass = 0;
+function eq(actual, expected, name) {
+  assert.strictEqual(actual, expected, `${name}: 期望 ${JSON.stringify(expected)}，实际 ${JSON.stringify(actual)}`);
+  pass++;
+  console.log('  PASS', name);
+}
+
+// 1) 城市识别与规范化
+eq(normalizeCity('北京市'), '北京', '北京 市后缀去掉');
+eq(isKnownCity('重庆'), true, '重庆 是城市');
+eq(isKnownCity('九江市'), true, '九江市 是城市');
+eq(isKnownCity('太原'), true, '太原 是城市');
+eq(isKnownCity('驻马店'), true, '驻马店 是城市');
+eq(isKnownCity('瓦房店'), true, '瓦房店 是城市');
+eq(isKnownCity('大族广场'), false, '大族广场 不是城市');
+
+// 2) 城市级政策声明：只认纯城市，不把多站点表截成城市
+eq(parseCityLabel('太原'), '太原', '「太原」→ 太原');
+eq(parseCityLabel('太原市'), '太原', '「太原市」→ 太原');
+eq(parseCityLabel('太原全部站点'), '太原', '「太原全部站点」→ 太原');
+eq(parseCityLabel('太原市全部站点'), '太原', '「太原市全部站点」→ 太原');
+eq(parseCityLabel('太原 全部站点'), '太原', '「太原 全部站点」→ 太原');
+eq(parseCityLabel('重庆-小象超市'), '', '「重庆-小象超市」不是城市');
+eq(parseCityLabel('天津小象超市'), '', '「天津小象超市」不是城市');
+eq(parseCityLabel('天津小象超市-南开站'), '', '「天津小象超市-南开站」不是城市');
+eq(parseCityLabel('重庆-小象超市 全部站点'), '', '「重庆-小象超市 全部站点」不是城市');
+eq(parseCityLabel('北京大悦城'), '', '「北京大悦城」不是城市');
+eq(parseCityLabel('北京广场'), '', '「北京广场」不是城市');
+eq(parseCityLabel('天通苑'), '天通苑', '「天通苑」词典外 3 字纯中文仍放行（不误伤）');
+
+// 3) 站点名城市噪音：核心 13 城与原逻辑一致；扩展城市按前缀剥离
+eq(stripCityNoise('北京大族广场2号仓'), '大族广场2号仓', '北京 前缀剥离');
+eq(stripCityNoise('北京市大族广场'), '大族广场', '北京市 前缀剥离');
+eq(stripCityNoise('小象超市-北京大族广场'), '小象超市- 大族广场', '分隔符后的核心城市也剥离');
+eq(stripCityNoise('北京路'), '北京路', '「北京路」是路名，不剥离');
+eq(stripCityNoise('九江贺家山'), '贺家山', '九江 前缀剥离');
+eq(stripCityNoise('九江路'), '九江路', '「九江路」是路名，不剥离');
+eq(stripCityNoise('九江店'), '九江店', '「九江店」是店名，不剥离');
+eq(stripCityNoise('南昌福州路'), '福州路', '南昌前缀剥离但福州路保留（路名保护）');
+eq(stripCityNoise('南昌小象超市'), '小象超市', '南昌前缀剥离');
+
+// 4) 文件名城市
+eq(cityFromFileName('九江-小象超市薪资体系1.xlsx'), '九江', '九江-… → 九江');
+eq(cityFromFileName('北京站点信息表DD24.7.18.xlsx'), '北京', '北京站点信息表… → 北京');
+eq(cityFromFileName('九江（小象）.xlsx'), '九江', '全角括号前 → 九江');
+eq(cityFromFileName('南昌小象超市薪资体系.xlsx'), '南昌', '南昌小象超市… → 南昌');
+eq(cityFromFileName('南昌路招聘明细.xlsx'), '南昌路招聘明细', '「南昌路」是路名，不当城市前缀');
+
+// 5) 站点配对的既有关键场景（不能回归）
+//    「九江薪资方案」↔ 云文档第一列「九江」靠 alias 直接认作同一站
+eq(pairScore({ name: '九江', alias: '' }, { name: '九江', alias: '九江', area: '' }) >= 0.9, true, '九江薪资方案 ↔ 云文档第一列九江 直接配对');
+//    「北京大族广场2号仓」↔「大族广场」
+eq(pairScore({ name: '北京大族广场2号仓', alias: '' }, { name: '大族广场', alias: '' }) >= 0.65, true, '北京大族广场2号仓 ↔ 大族广场 配对（单边有仓号按规则降权仍可配）');
+//    仓号不同不能配
+eq(pairScore({ name: '大族广场1号仓', alias: '' }, { name: '大族广场2号仓', alias: '' }), 0, '仓号不同不配对');
+//    新城市前缀：九江万达广场 ↔ 万达广场
+eq(pairScore({ name: '九江万达广场', alias: '' }, { name: '万达广场', alias: '' }) >= 0.8, true, '九江万达广场 ↔ 万达广场 配对');
+
+console.log(`\nALL PASS (${pass} checks)`);
