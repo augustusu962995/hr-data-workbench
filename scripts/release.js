@@ -374,6 +374,12 @@ async function main() {
     if (ghToken) {
       log('\n[GitHub] 同步发布到 GitHub…');
       sh(process.execPath, [path.join(__dirname, 'github-release.js'), version], { env: Object.assign({}, process.env, { GITHUB_TOKEN: ghToken }) });
+      // 发布成功后同步源码到 GitHub main（只传有变化的文件，未变化自动跳过）
+      try {
+        sh(process.execPath, [path.join(__dirname, 'sync-source.js'), `chore: 发布 v${version} 源码同步`], { env: Object.assign({}, process.env, { GITHUB_TOKEN: ghToken }) });
+      } catch (e2) {
+        log('[GitHub] 源码同步失败（发布物已上传）：' + ((e2 && e2.message) || e2));
+      }
     } else {
       log('\n[GitHub] 未找到 GITHUB_TOKEN / scripts/.github-token，跳过 GitHub 同步');
     }

@@ -9,7 +9,8 @@
     "start": "electron .",
     "build": "electron-builder --win --x64",
     "build:dir": "electron-builder --win --x64 --dir",
-    "test": "node scripts/test-regress.js"
+    "test": "node scripts/test-regress.js",
+    "sync-source": "node scripts/sync-source.js"
   },
   "build": {
     "appId": "com.hr.workbench",
