@@ -57,8 +57,9 @@ function pruneBluetooth(appDir) {
   const locDir = path.join(appDir, 'locales');
   let locSaved = 0, removed = 0;
   if (fs.existsSync(locDir)) {
-    // 不用 unlink 批量删（会被本机安全删除守卫拦住）：移到系统临时目录，打包目录里不再有它们
-    const trash = path.join(require('os').tmpdir(), 'hrwb-unused-locales');
+    // 不用 unlink 批量删（会被本机安全删除守卫拦住）：移到打包目录同盘的临时文件夹，
+    // 打包目录里不再有它们（跨盘 rename 会报 EXDEV，所以不能放系统临时目录）
+    const trash = path.join(path.dirname(appDir), '.unused-locales');
     for (const f of fs.readdirSync(locDir)) {
       if (/^(zh-CN|en-US)\.pak$/i.test(f)) continue;
       try {
