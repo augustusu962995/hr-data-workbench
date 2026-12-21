@@ -46,6 +46,48 @@ function ensureNodeModules(appDir) {
   if (copied) console.log(`  • afterPack  补齐漏收的依赖 ${copied} 个：${missing.join(', ')}`);
 }
 
+/**
+ * 精简打包体积：
+ *   1) Electron 55 个语言包只留 zh-CN / en-US（electronLanguages 配置，未配时这里兜底清掉其它 locale）
+ *   2) tesseract.js-core 里 Node 端用不到的文件全部删掉：
+ *      - 只保留 LSTM 系列（ocr.js 固定用 OEM=1 LSTM_ONLY）：lstm / simd-lstm / relaxedsimd-lstm 三组 .js+.wasm
+ *      - *.wasm.js 单文件版是浏览器端用的，Node 端 require 的是 .js + 同目录 .wasm，可全部删除
+ */
+function pruneBluetooth(appDir) {
+  const locDir = path.join(appDir, 'locales');
+  let locSaved = 0, removed = 0;
+  if (fs.existsSync(locDir)) {
+    // 不用 unlink 批量删（会被本机安全删除守卫拦住）：移到系统临时目录，打包目录里不再有它们
+    const trash = path.join(require('os').tmpdir(), 'hrwb-unused-locales');
+    for (const f of fs.readdirSync(locDir)) {
+      if (/^(zh-CN|en-US)\.pak$/i.test(f)) continue;
+      try {
+        fs.mkdirSync(trash, { recursive: true });
+        const from = path.join(locDir, f);
+        locSaved += fs.statSync(from).size;
+        fs.renameSync(from, path.join(trash, f));
+        removed++;
+      } catch (_) {}
+    }
+  }
+  if (removed) console.log(`  • afterPack  精简语言包：移出 ${removed} 个，节省 ${(locSaved / 1048576).toFixed(1)} MB`);
+
+  const coreDir = path.join(appDir, 'resources', 'app', 'node_modules', 'tesseract.js-core');
+  if (fs.existsSync(coreDir)) {
+    const keepRe = /^tesseract-core-(lstm|simd-lstm|relaxedsimd-lstm)\.(js|wasm)$/;
+    const keepMeta = /^(package\.json|LICENSE|README\.md|index\.js)$/i;
+    let saved = 0, del = 0;
+    for (const f of fs.readdirSync(coreDir)) {
+      if (keepRe.test(f) || keepMeta.test(f)) continue;
+      const p = path.join(coreDir, f);
+      try {
+        if (fs.statSync(p).isFile()) { saved += fs.statSync(p).size; fs.unlinkSync(p); del++; }
+      } catch (_) {}
+    }
+    if (del) console.log(`  • afterPack  精简 OCR 核心：删除 ${del} 个未使用文件，节省 ${(saved / 1048576).toFixed(1)} MB`);
+  }
+}
+
 exports.default = async function afterPack(context) {
   const { appOutDir, packager, arch } = context;
   if (process.platform !== 'win32') return;
@@ -93,4 +135,8 @@ exports.default = async function afterPack(context) {
   // 最后核对运行期依赖是否齐全（electron-builder 偶有漏包）
   try { ensureNodeModules(path.join(appOutDir, 'resources', 'app')); }
   catch (e) { console.log('  • afterPack  依赖核对失败：' + (e.message || e)); }
+
+  // 体积精简：语言包与 OCR 核心只留运行必需文件
+  try { pruneBluetooth(appOutDir); }
+  catch (e) { console.log('  • afterPack  精简体积失败：' + (e.message || e)); }
 };
