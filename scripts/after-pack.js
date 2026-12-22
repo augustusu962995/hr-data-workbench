@@ -53,6 +53,26 @@ function ensureNodeModules(appDir) {
  *      - 只保留 LSTM 系列（ocr.js 固定用 OEM=1 LSTM_ONLY）：lstm / simd-lstm / relaxedsimd-lstm 三组 .js+.wasm
  *      - *.wasm.js 单文件版是浏览器端用的，Node 端 require 的是 .js + 同目录 .wasm，可全部删除
  */
+/**
+ * tesseract.js 7.0.0 的 getCore.js 把 createWorker 传来的布尔值 lstmOnly（true）当成 OEM 数字来判断，
+ * [OEM.DEFAULT, OEM.LSTM_ONLY].includes(true) 为 false → 走非 LSTM 分支去 require 已被裁掉的
+ * tesseract-core-simd / relaxedsimd / tesseract-core，打包版一识别就报 Cannot find module。
+ * 这里在打包产物里修正判断：true 也走 LSTM 核心（我们只保留了 LSTM 三组，配合 OEM=1 使用）。
+ */
+function patchTesseractCoreLoader(appDir) {
+  const f = path.join(appDir, 'resources', 'app', 'node_modules', 'tesseract.js', 'src', 'worker-script', 'node', 'getCore.js');
+  if (!fs.existsSync(f)) return;
+  const old = 'if ([OEM.DEFAULT, OEM.LSTM_ONLY].includes(oem)) {';
+  const neu = 'if (oem === true || [OEM.DEFAULT, OEM.LSTM_ONLY].includes(oem)) {';
+  let src = fs.readFileSync(f, 'utf8');
+  const n = src.split(old).length - 1;
+  if (n > 0) {
+    src = src.split(old).join(neu);
+    fs.writeFileSync(f, src, 'utf8');
+    console.log(`  • afterPack  修正 OCR 核心加载判断：${n} 处（布尔 lstmOnly → LSTM 核心）`);
+  }
+}
+
 function pruneBluetooth(appDir) {
   const locDir = path.join(appDir, 'locales');
   let locSaved = 0, removed = 0;
@@ -140,4 +160,6 @@ exports.default = async function afterPack(context) {
   // 体积精简：语言包与 OCR 核心只留运行必需文件
   try { pruneBluetooth(appOutDir); }
   catch (e) { console.log('  • afterPack  精简体积失败：' + (e.message || e)); }
+  try { patchTesseractCoreLoader(appOutDir); }
+  catch (e) { console.log('  • afterPack  修正 OCR 核心加载失败：' + (e.message || e)); }
 };
