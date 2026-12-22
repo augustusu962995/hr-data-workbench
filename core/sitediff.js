@@ -1267,6 +1267,10 @@ function charCover(small, big) {
   return inter / S.size;
 }
 
+// 省/自治区/直辖市这类大区域名：单独出现在站名主体里（如「山姆会员商店（河北）」只剩「河北」）时
+// 不能拿去做包含/字覆盖模糊匹配，否则会命中「瑞幸咖啡（银河北路发展大厦店）」里的「河北路」
+const REGION_ONLY = new Set(['河北', '河南', '山东', '山西', '江苏', '浙江', '安徽', '福建', '江西', '湖北', '湖南', '广东', '广西', '海南', '四川', '贵州', '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆', '内蒙古', '辽宁', '吉林', '黑龙江', '台湾', '香港', '澳门']);
+
 function pairScore(site, cloud) {
   const ka = siteKey(site.name), kb = siteKey(cloud.name);
   if (!ka.body && !kb.body) return 0;
@@ -1277,10 +1281,17 @@ function pairScore(site, cloud) {
   // 仓号明确不同 → 不是同一个站
   if (ka.no && kb.no && ka.no !== kb.no) return 0;
   let s;
+  const regionRisk = (ka.body && REGION_ONLY.has(ka.body)) || (kb.body && REGION_ONLY.has(kb.body));
   if (ka.body && kb.body && ka.body === kb.body) s = 1;
-  else if (ka.body && kb.body && (ka.body.includes(kb.body) || kb.body.includes(ka.body))) {
+  else if (regionRisk) {
+    // 一侧只剩省/大区名（或从省名派生的整行）：只按二字组相似度算，不做包含/字覆盖，避免「河北」蹭上「银河北路」
+    s = bigramSim(ka.body, kb.body);
+  } else if (ka.body && kb.body && (ka.body.includes(kb.body) || kb.body.includes(ka.body))) {
     const shorter = Math.min(ka.body.length, kb.body.length);
-    s = shorter >= 2 ? 0.82 + Math.min(0.12, shorter * 0.03) : 0.6;
+    const longer = Math.max(ka.body.length, kb.body.length);
+    // 短名被长名包含也要长度相差不大才算：两个字的名字塞进 9 个字的长名里多半是巧合
+    if (shorter >= 2 && longer <= shorter.length * 4) s = 0.82 + Math.min(0.12, shorter * 0.03);
+    else s = bigramSim(ka.body, kb.body);
   } else {
     // 缩写/别字：「奥莱」对「首创奥特莱斯」这类，短名的字全落在长名里也算同一站
     const shorter = ka.body.length <= kb.body.length ? ka.body : kb.body;

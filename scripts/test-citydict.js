@@ -62,5 +62,12 @@ eq(pairScore({ name: '北京大族广场2号仓', alias: '' }, { name: '大族�
 eq(pairScore({ name: '大族广场1号仓', alias: '' }, { name: '大族广场2号仓', alias: '' }), 0, '仓号不同不配对');
 //    新城市前缀：九江万达广场 ↔ 万达广场
 eq(pairScore({ name: '九江万达广场', alias: '' }, { name: '万达广场', alias: '' }) >= 0.8, true, '九江万达广场 ↔ 万达广场 配对');
+//    省名/大区名不能蹭路名：山姆会员商店（河北） 不能配到 瑞幸咖啡（银河北路发展大厦店）
+{
+  const fake = pairScore({ name: '山姆会员商店（河北）', alias: '' }, { name: '瑞幸咖啡（银河北路发展大厦店）', alias: '' });
+  eq(fake < 0.5, true, `山姆会员商店（河北）↛ 瑞幸咖啡（银河北路…）（实际分数 ${fake.toFixed(2)}）`);
+  eq(pairScore({ name: '山姆会员商店（河北）', alias: '' }, { name: '河北：山姆', alias: '' }) >= 0.9, true, '山姆会员商店（河北）↔ 河北：山姆 仍可配对');
+  eq(pairScore({ name: '山姆会员商店（河北）', alias: '' }, { name: '河北山姆会员店', alias: '' }) >= 0.5, true, '山姆会员商店（河北）↔ 河北山姆会员店 仍可配对');
+}
 
 console.log(`\nALL PASS (${pass} checks)`);
