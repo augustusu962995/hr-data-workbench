@@ -85,6 +85,16 @@ eq(pairScore({ name: '九江万达广场', alias: '' }, { name: '万达广场', 
   eq(pairScore({ name: '肯德基咸水沽店', alias: '' }, { name: '咸水沽肯德基店', alias: '' }) >= 0.8, true, '肯德基咸水沽店 ↔ 咸水沽肯德基店 可配对');
   eq(pairScore({ name: '天津-山姆会员商店(昆仑)', area: '天津' }, { name: '昆仑山姆（冠兴）', area: '东丽区', alias: '山姆' }) >= 0.9, true, '山姆不受餐饮连锁品牌限制');
 }
+//    0 号仓就是七鲜：源表写「XX 0号仓」、云文档写「XX七鲜」；「天白堤0号仓」多打一个字也能配上「白堤路七鲜」
+{
+  eq(pairScore({ name: '七鲜超市天津白堤路0号仓' }, { name: '白堤路七鲜', area: '南开' }) >= 0.9, true, '白堤路0号仓 ↔ 白堤路七鲜');
+  eq(pairScore({ name: '大悦汇0号仓' }, { name: '大悦汇七鲜', area: '西青' }) >= 0.9, true, '大悦汇0号仓 ↔ 大悦汇七鲜');
+  eq(pairScore({ name: '青旅0号仓' }, { name: '青旅七鲜(0号仓)(冠兴)', area: '河西' }) >= 0.8, true, '青旅0号仓 ↔ 青旅七鲜(0号仓)(冠兴)');
+  const typo = pairScore({ name: '七鲜超市天津天白堤0号仓' }, { name: '白堤路七鲜', area: '南开' });
+  eq(typo >= 0.5, true, `七鲜超市天津天白堤0号仓 ↔ 白堤路七鲜（容错分 ${typo.toFixed(2)}）`);
+  eq(pairScore({ name: '七鲜天津大悦汇0号仓' }, { name: '白堤路七鲜', area: '南开' }) < 0.5, true, '大悦汇0号仓 ↛ 白堤路七鲜（不同仓）');
+  eq(pairScore({ name: '七鲜天津大悦汇0号仓' }, { name: '大悦汇1号仓(七鲜)', area: '西青' }) < 0.5, true, '0号仓 ↛ 1号仓（仓号不同不配）');
+}
 //    省名/大区名不能蹭路名：山姆会员商店（河北） 不能配到 瑞幸咖啡（银河北路发展大厦店）
 {
   const fake = pairScore({ name: '山姆会员商店（河北）', alias: '' }, { name: '瑞幸咖啡（银河北路发展大厦店）', alias: '' });

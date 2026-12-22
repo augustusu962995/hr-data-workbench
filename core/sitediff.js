@@ -1330,6 +1330,31 @@ function chainBrandsOf(name) {
   return CHAIN_BRANDS.filter(b => t.includes(b));
 }
 
+// 前置仓/驻店品牌：七鲜、山姆、盒马这类。云文档把 0 号仓写成「白堤路七鲜」，站点表写「白堤路0号仓」，
+// 所以「0号仓」本身也算七鲜品牌（用户口径：0号仓对应的就是七鲜）。
+const STORE_BRANDS = ['七鲜', '山姆', '盒马', '小象', '大润发', '沃尔玛', '永辉', '物美', '美团', '京东'];
+function storeBrandsOf(name) {
+  const t = normText(name || '');
+  const out = STORE_BRANDS.filter(b => t.includes(b));
+  if (/0号仓/.test(t) && !out.includes('七鲜')) out.push('七鲜');
+  return out;
+}
+
+function longestCommonSubstr(a, b) {
+  if (!a || !b) return 0;
+  const n = a.length, m = b.length;
+  let prev = new Array(m + 1).fill(0), cur = new Array(m + 1).fill(0), best = 0;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      if (a[i - 1] === b[j - 1]) { cur[j] = prev[j - 1] + 1; if (cur[j] > best) best = cur[j]; }
+      else cur[j] = 0;
+    }
+    [prev, cur] = [cur, prev];
+    cur.fill(0);
+  }
+  return best;
+}
+
 function pairScore(site, cloud) {
   // 一边的站名等于另一边的城市/区域标记（如「九江薪资方案」↔ 云文档第一列「九江」）→ 直接认作同一站
   const sa = normText(site.alias || ''), ca = normText(cloud.alias || '');
@@ -1355,10 +1380,27 @@ function pairScore(site, cloud) {
       if (sc > best) { best = sc; bka = ka; bkb = kb; }
     }
   }
-  if (!bka || !bkb || best <= 0) return 0;
+  // 同品牌仓名的容错：「天白堤0号仓」↔「白堤路七鲜」（0号仓=七鲜，源表多打了一个「天」字），
+  // 品牌一致且地址关键词有一半以上重合时认作同一站；分数 0.6 左右，不会抢走真正同名/同仓号的匹配
+  if (best < 0.5) {
+    const brandA = storeBrandsOf(site.name), brandB = storeBrandsOf(cloud.name);
+    if (brandA.length && brandB.length && brandA.some(b => brandB.includes(b))) {
+      const kfa = siteKey(site.name), kfb = siteKey(cloud.name);
+      const noConflict = !(kfa.no && kfb.no && kfa.no !== kfb.no);
+      const minLen = Math.min(kfa.body.length, kfb.body.length);
+      const common = longestCommonSubstr(kfa.body, kfb.body);
+      if (noConflict && minLen >= 3 && common >= 2 && common / minLen >= 0.5) {
+        best = 0.6 + Math.min(0.1, (common / minLen) * 0.1);
+      }
+    }
+  }
+  if (!bka || !bkb) return best >= 0.5 ? best : 0;
+  if (best <= 0) return 0;
   let s = best;
-  // 一边有仓号、另一边没写：可能是「本店」对「某号仓」，降权避免抢走真正的同仓号站
-  if ((bka.no && !bkb.no) || (!bka.no && bkb.no)) s *= 0.7;
+  // 一边有仓号、另一边没写：可能是「本店」对「某号仓」，降权避免抢走真正的同仓号站。
+  // 「0号仓」是七鲜门店的写法（不是编号仓），不参与这条降权；它与 1~9 号仓的区分靠上面的仓号冲突判断
+  const noPenalty = (bka.no && bka.no !== '0' && !bkb.no) || (bkb.no && bkb.no !== '0' && !bka.no);
+  if (noPenalty) s *= 0.7;
   // 区域一致略加分（两份表区域常不一致，只加分不扣分）
   if (site.area && cloud.area && normText(site.area).slice(0, 2) === normText(cloud.area).slice(0, 2)) s += 0.05;
   return Math.min(1, s);
