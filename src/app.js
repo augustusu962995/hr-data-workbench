@@ -419,9 +419,11 @@ $('tblRefreshCloud').addEventListener('click', async () => {
   const b = $('tblRefreshCloud'); loading(b, true);
   const r = await appApi.cloudSync().catch(e => ({ ok: false, error: e.message }));
   loading(b, false);
-  if (!r || !r.ok) { toast((r && r.error) || '云端刷新失败', true); return; }
-  const bits = (r.results || []).map(x => `${x.name}：${x.ok ? (x.skipped ? '未变化' : '已更新') : '失败'}`).join('；');
-  toast(bits);
+  if (!r || !r.ok) { toast('云端刷新失败：' + ((r && r.error) || '未知错误'), true); return; }
+  const results = r.results || [];
+  const bits = results.map(x => `${x.name}：${x.ok ? (x.skipped ? '未变化' : '已更新') : '失败（' + (x.error || '网络异常') + '）'}`).join('；');
+  const anyFail = results.some(x => !x.ok);
+  toast(bits || '云端刷新完成', anyFail);
 });
 if (window.appApi && appApi.onCloudSync) {
   appApi.onCloudSync(r => {

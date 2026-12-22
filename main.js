@@ -197,7 +197,12 @@ function syncCloudCaches() {
     const lines = (r.results || []).map(x => `${x.name}: ${x.ok ? (x.skipped ? '未变化' : '已更新') : '失败(' + x.error + ')'}`).join('，');
     console.log('云文档同步：' + lines);
     if (mainWindow && mainWindow.webContents) mainWindow.webContents.send('cloud:sync', r);
-  }).catch(e => console.error('云文档同步失败：' + e.message));
+    // 必须把结果返回给 IPC 调用方：之前 then 里没 return，按钮拿到 undefined 总提示「云端刷新失败」
+    return r;
+  }).catch(e => {
+    console.error('云文档同步失败：' + e.message);
+    return { ok: false, error: (e && e.message) || '云文档同步失败' };
+  });
 }
 
 app.whenReady().then(() => {
