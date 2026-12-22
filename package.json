@@ -1,6 +1,6 @@
 {
   "name": "hr-data-workbench",
-  "version": "1.0.61",
+  "version": "1.0.62",
   "description": "人事数据核对工作台：考勤差异、表格差异、OCR 入职漏斗",
   "main": "main.js",
   "author": "HR Workbench",

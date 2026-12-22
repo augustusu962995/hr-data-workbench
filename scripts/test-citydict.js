@@ -62,6 +62,29 @@ eq(pairScore({ name: '北京大族广场2号仓', alias: '' }, { name: '大族�
 eq(pairScore({ name: '大族广场1号仓', alias: '' }, { name: '大族广场2号仓', alias: '' }), 0, '仓号不同不配对');
 //    新城市前缀：九江万达广场 ↔ 万达广场
 eq(pairScore({ name: '九江万达广场', alias: '' }, { name: '万达广场', alias: '' }) >= 0.8, true, '九江万达广场 ↔ 万达广场 配对');
+//    云文档「区域:店名」拆开后按 name 配不上：区域 + 店名 组合后要与站点表分散写法配上
+{
+  const cases = [
+    [{ name: '山姆会员商店（河北）', area: '天津' }, { name: '山姆', area: '河北', alias: '山姆' }, '山姆会员商店（河北）↔ 河北：山姆'],
+    [{ name: '天津-山姆会员店（红桥仓）', area: '天津' }, { name: '山姆(装备先交)', area: '红桥', alias: '山姆' }, '天津-山姆会员店（红桥仓）↔ 红桥：山姆(装备先交)'],
+    [{ name: '天津-山姆会员商店(昆仑)', area: '天津' }, { name: '昆仑山姆（冠兴）', area: '东丽区', alias: '山姆' }, '天津-山姆会员商店(昆仑)↔ 东丽区：昆仑山姆（冠兴）']
+  ];
+  for (const [site, cloud, label] of cases) {
+    const sc = pairScore(site, cloud);
+    eq(sc >= 0.9, true, `${label}（分数 ${sc.toFixed(2)}）`);
+  }
+  // 区域不同的山姆站不能互相配
+  eq(pairScore({ name: '山姆会员商店（红桥）', area: '天津' }, { name: '山姆', area: '河北', alias: '山姆' }) < 0.5, true, '红桥山姆 ↛ 河北：山姆');
+  eq(pairScore({ name: '山姆会员商店（河北）', area: '天津' }, { name: '山姆(装备先交)', area: '红桥', alias: '山姆' }) < 0.5, true, '河北山姆 ↛ 红桥：山姆');
+  eq(pairScore({ name: '天津-山姆会员商店(昆仑)', area: '天津' }, { name: '山姆(装备先交)', area: '红桥', alias: '山姆' }) < 0.5, true, '昆仑山姆 ↛ 红桥：山姆');
+}
+//    泛称「商圈」不参与模糊配对；连锁门店不能配到不同品牌/无品牌站点
+{
+  eq(pairScore({ name: '商圈', alias: '' }, { name: '大仟里商圈/肯德基', alias: '肯德基', area: '宝安区' }) === 0, true, '泛称「商圈」↛ 大仟里商圈/肯德基');
+  eq(pairScore({ name: '肯德基咸水沽店', alias: '天津永旺梦乐城商圈' }, { name: '咸水沽站', alias: '咸水沽站', area: '津南区' }) === 0, true, '肯德基咸水沽店 ↛ 咸水沽站（连锁品牌不一致）');
+  eq(pairScore({ name: '肯德基咸水沽店', alias: '' }, { name: '咸水沽肯德基店', alias: '' }) >= 0.8, true, '肯德基咸水沽店 ↔ 咸水沽肯德基店 可配对');
+  eq(pairScore({ name: '天津-山姆会员商店(昆仑)', area: '天津' }, { name: '昆仑山姆（冠兴）', area: '东丽区', alias: '山姆' }) >= 0.9, true, '山姆不受餐饮连锁品牌限制');
+}
 //    省名/大区名不能蹭路名：山姆会员商店（河北） 不能配到 瑞幸咖啡（银河北路发展大厦店）
 {
   const fake = pairScore({ name: '山姆会员商店（河北）', alias: '' }, { name: '瑞幸咖啡（银河北路发展大厦店）', alias: '' });

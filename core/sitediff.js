@@ -1271,39 +1271,94 @@ function charCover(small, big) {
 // 不能拿去做包含/字覆盖模糊匹配，否则会命中「瑞幸咖啡（银河北路发展大厦店）」里的「河北路」
 const REGION_ONLY = new Set(['河北', '河南', '山东', '山西', '江苏', '浙江', '安徽', '福建', '江西', '湖北', '湖南', '广东', '广西', '海南', '四川', '贵州', '云南', '西藏', '陕西', '甘肃', '青海', '宁夏', '新疆', '内蒙古', '辽宁', '吉林', '黑龙江', '台湾', '香港', '澳门']);
 
-function pairScore(site, cloud) {
-  const ka = siteKey(site.name), kb = siteKey(cloud.name);
-  if (!ka.body && !kb.body) return 0;
-  // 一边的站名等于另一边的城市/区域标记（如「九江薪资方案」↔ 云文档第一列「九江」）→ 直接认作同一站
-  const sa = normText(site.alias || ''), ca = normText(cloud.alias || '');
-  const na = normText(site.name || ''), nb = normText(cloud.name || '');
-  if ((na && ca && na === ca) || (nb && sa && nb === sa) || (sa && ca && sa === ca && (na === nb))) return 0.95;
-  // 仓号明确不同 → 不是同一个站
-  if (ka.no && kb.no && ka.no !== kb.no) return 0;
-  let s;
-  const regionRisk = (ka.body && REGION_ONLY.has(ka.body)) || (kb.body && REGION_ONLY.has(kb.body));
-  if (ka.body && kb.body && ka.body === kb.body) s = 1;
-  else if (regionRisk) {
-    // 一侧只剩省/大区名（或从省名派生的整行）：只按二字组相似度算，不做包含/字覆盖，避免「河北」蹭上「银河北路」
-    s = bigramSim(ka.body, kb.body);
-  } else if (ka.body && kb.body && (ka.body.includes(kb.body) || kb.body.includes(ka.body))) {
+// 配对用的站名候选：云文档常把「区域: 店名」拆成 area=红桥、name=山姆(装备先交)，
+// 站点表则写成「山姆会员商店（红桥）」「天津-山姆会员店（红桥仓）」这类，站名里分散带着区域/店名。
+// 只看 name 会两边都对不上（山姆被品牌噪音剥离后只剩「河北」或空），因此把「区域 + 店名」「去掉备注括号的店名」
+// 也作为候选名参与配对，取最高分。仅当站名本身不含区域时才拼，避免重复前缀。
+function pairNameVariants(site) {
+  if (!site) return [];
+  const raw = String(site.name || '');
+  const name = normText(raw);
+  const bare = normText(raw.replace(/[（(][^）)]*[）)]/g, ''));
+  const out = [];
+  const add = t => { const v = String(t || '').trim(); if (v && !out.includes(v)) out.push(v); };
+  add(name);
+  if (bare && bare !== name) add(bare);
+  const area = normText(site.area || '');
+  if (area && name && !name.includes(area)) {
+    const areas = [area];
+    const short = area.replace(/(?:区|县|市)$/, '');
+    if (short && short !== area) areas.push(short);
+    for (const a of areas) {
+      add(a + name);
+      if (bare) add(a + bare);
+    }
+  }
+  return out;
+}
+
+// 单个「站名键 vs 站名键」的相似度打分（已剥离城市/品牌/仓号）
+function pairKeyScore(ka, kb) {
+  if (!ka.body || !kb.body) return 0;
+  const regionRisk = REGION_ONLY.has(ka.body) || REGION_ONLY.has(kb.body);
+  if (ka.body === kb.body) return 1;
+  if (regionRisk) {
+    // 一侧只剩省/大区名（如「河北」）：只按二字组相似度算，不做包含/字覆盖，避免「河北」蹭上「银河北路」
+    return bigramSim(ka.body, kb.body);
+  }
+  if (ka.body.includes(kb.body) || kb.body.includes(ka.body)) {
     const shorter = Math.min(ka.body.length, kb.body.length);
     const longer = Math.max(ka.body.length, kb.body.length);
     // 短名被长名包含也要长度相差不大才算：两个字的名字塞进 9 个字的长名里多半是巧合
-    if (shorter >= 2 && longer <= shorter.length * 4) s = 0.82 + Math.min(0.12, shorter * 0.03);
-    else s = bigramSim(ka.body, kb.body);
-  } else {
-    // 缩写/别字：「奥莱」对「首创奥特莱斯」这类，短名的字全落在长名里也算同一站
-    const shorter = ka.body.length <= kb.body.length ? ka.body : kb.body;
-    const longer = ka.body.length <= kb.body.length ? kb.body : ka.body;
-    if (shorter.length >= 2 && longer.length <= shorter.length * 5 && charCover(shorter, longer) >= 0.99) {
-      s = 0.8;
-    } else {
-      s = bigramSim(ka.body, kb.body);
+    // （shorter 已是长度数值，不能写 shorter.length，之前写成 .length 得到 NaN，比例限制从未生效）
+    if (shorter >= 2 && longer <= shorter * 4) return 0.82 + Math.min(0.12, shorter * 0.03);
+    return bigramSim(ka.body, kb.body);
+  }
+  // 缩写/别字：「奥莱」对「首创奥特莱斯」这类，短名的字全落在长名里也算同一站
+  const shorter = ka.body.length <= kb.body.length ? ka.body : kb.body;
+  const longer = ka.body.length <= kb.body.length ? kb.body : ka.body;
+  if (shorter.length >= 2 && longer.length <= shorter.length * 5 && charCover(shorter, longer) >= 0.99) return 0.8;
+  return bigramSim(ka.body, kb.body);
+}
+
+// 泛称（「商圈」这类从 sheet 名/占位行来的名字）不是具体站点，不能参与模糊配对
+const GENERIC_SITE_NAMES = new Set(['商圈', '站点', '门店', '汇总', '说明', '站点名称', '工作表', '全部']);
+// 商圈表里的餐饮连锁门店：一边有连锁品牌、另一边没有任何相同品牌，就不是同一站（避免「肯德基咸水沽店」配到「咸水沽站」）
+const CHAIN_BRANDS = ['肯德基', '麦当劳', '瑞幸', '星巴克', '必胜客', '汉堡王', '华莱士', '德克士', '蜜雪冰城', '喜茶', '奈雪', '茶百道', '古茗', '沪上阿姨', '霸王茶姬', '库迪', '幸运咖', '塔斯汀'];
+function chainBrandsOf(name) {
+  const t = normText(name || '');
+  return CHAIN_BRANDS.filter(b => t.includes(b));
+}
+
+function pairScore(site, cloud) {
+  // 一边的站名等于另一边的城市/区域标记（如「九江薪资方案」↔ 云文档第一列「九江」）→ 直接认作同一站
+  const sa = normText(site.alias || ''), ca = normText(cloud.alias || '');
+  const na = normText(site.name || ''), nb = normText(cloud.name || '');
+  if (na && GENERIC_SITE_NAMES.has(na)) return 0;
+  if (nb && GENERIC_SITE_NAMES.has(nb)) return 0;
+  const ba = chainBrandsOf(site.name || ''), bb = chainBrandsOf(cloud.name || '');
+  if (ba.length && !ba.some(b => bb.includes(b))) return 0;
+  if (bb.length && !bb.some(b => ba.includes(b))) return 0;
+  if ((na && ca && na === ca) || (nb && sa && nb === sa) || (sa && ca && sa === ca && (na === nb))) return 0.95;
+
+  const va = pairNameVariants(site), vb = pairNameVariants(cloud);
+  let best = 0, bka = null, bkb = null;
+  for (const x of va) {
+    const ka = siteKey(x);
+    if (!ka.body) continue;
+    for (const y of vb) {
+      const kb = siteKey(y);
+      if (!kb.body) continue;
+      // 仓号明确不同 → 不是同一个站
+      if (ka.no && kb.no && ka.no !== kb.no) continue;
+      const sc = pairKeyScore(ka, kb);
+      if (sc > best) { best = sc; bka = ka; bkb = kb; }
     }
   }
+  if (!bka || !bkb || best <= 0) return 0;
+  let s = best;
   // 一边有仓号、另一边没写：可能是「本店」对「某号仓」，降权避免抢走真正的同仓号站
-  if ((ka.no && !kb.no) || (!ka.no && kb.no)) s *= 0.7;
+  if ((bka.no && !bkb.no) || (!bka.no && bkb.no)) s *= 0.7;
   // 区域一致略加分（两份表区域常不一致，只加分不扣分）
   if (site.area && cloud.area && normText(site.area).slice(0, 2) === normText(cloud.area).slice(0, 2)) s += 0.05;
   return Math.min(1, s);
