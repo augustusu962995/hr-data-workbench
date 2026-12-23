@@ -338,11 +338,17 @@ ipcMain.handle('shell:openPath', ok(async (p) => {
 
 
 ipcMain.handle('cache:cloudDoc', ok(async (which) => {
-  const name = which === 'dd' ? '云文档-DD站点信息表.xlsx' : '云文档-站点信息表.xlsx';
+  const key = which === 'dd' ? 'dd' : 'xx';
+  const name = key === 'dd' ? '云文档-DD站点信息表.xlsx' : '云文档-站点信息表.xlsx';
   const p = path.join(__dirname, 'cache', name);
   if (!fs.existsSync(p)) return { ok: false, error: `${name} 缓存还没生成，等首次同步完成后再点` };
   const st = fs.statSync(p);
-  return { ok: true, path: p, mtime: st.mtime.toISOString(), size: st.size };
+  let checkedAt = '';
+  try {
+    const meta = JSON.parse(fs.readFileSync(path.join(__dirname, 'cache', 'cloud-meta.json'), 'utf8'));
+    checkedAt = (meta._checked && meta._checked[key]) || '';
+  } catch (_) {}
+  return { ok: true, path: p, mtime: st.mtime.toISOString(), checkedAt, size: st.size };
 }));
 
 ipcMain.handle('table:compare', ok(async (fileA, fileB, options) => runBackgroundTask('compare', 'tablediff', 'compare', [fileA, fileB, options || {}])));

@@ -36,6 +36,10 @@ function request(url, headers, redirects) {
   });
 }
 
+function cleanEtag(h) {
+  return String(h || '').replace(/^W\//, '').replace(/"/g, '').trim();
+}
+
 async function getText(url, headers) {
   const res = await request(url, headers);
   const chunks = [];
@@ -43,14 +47,55 @@ async function getText(url, headers) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+// 只取前 2 个字节探测远端版本：金山对象存储支持 Range，返回 206 + ETag + Content-Range 总大小，
+// 不用每次把 18MB/35MB 全下下来就能知道云文档有没有变。
+async function getRemoteInfo(url, headers) {
+  const res = await request(url, Object.assign({}, headers, { Range: 'bytes=0-1' }), 8);
+  const status = res.statusCode;
+  const etag = cleanEtag(res.headers.etag);
+  const cr = String(res.headers['content-range'] || '');
+  const m = cr.match(/\/(\d+)\s*$/);
+  let size = m ? Number(m[1]) : 0;
+  if (!size && status === 200) size = Number(res.headers['content-length'] || 0) || 0;
+  if (status === 200) {
+    // 服务端忽略 Range 时不能把整包读进内存，直接断开；版本信息退回接口字段/大小
+    res.on('error', () => {});
+    res.destroy();
+  } else {
+    res.resume();
+  }
+  return { etag, size, status };
+}
+
+// 流式写临时文件（不再把整包 35MB 缓存在内存里），校验 zip 头
 async function downloadFile(url, dest, headers) {
   const res = await request(url, headers, 8);
-  const chunks = [];
-  for await (const c of res) chunks.push(c);
-  const buf = Buffer.concat(chunks);
-  if (buf.length < 4096 || buf[0] !== 0x50 || buf[1] !== 0x4b) throw new Error('下载内容不是有效的 xlsx');
-  fs.writeFileSync(dest, buf);
-  return buf.length;
+  const etag = cleanEtag(res.headers.etag);
+  return await new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(dest);
+    let size = 0;
+    let head = Buffer.alloc(0);
+    let failed = false;
+    const fail = e => {
+      if (failed) return;
+      failed = true;
+      try { out.destroy(); } catch (_) {}
+      try { res.destroy(); } catch (_) {}
+      reject(e);
+    };
+    res.on('data', c => {
+      size += c.length;
+      if (head.length < 4) head = Buffer.concat([head, c.slice(0, 4 - head.length)]);
+    });
+    res.on('error', fail);
+    out.on('error', fail);
+    out.on('finish', () => {
+      if (failed) return;
+      if (size < 4096 || head[0] !== 0x50 || head[1] !== 0x4b) return fail(new Error('下载内容不是有效的 xlsx'));
+      resolve({ size, etag });
+    });
+    res.pipe(out);
+  });
 }
 
 async function syncOne(src, destDir) {
@@ -60,20 +105,41 @@ async function syncOne(src, destDir) {
   const metaPath = path.join(destDir, 'cloud-meta.json');
   let meta = {};
   try { meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); } catch (_) {}
+  if (!meta || typeof meta !== 'object') meta = {};
+  if (!meta._checked || typeof meta._checked !== 'object') meta._checked = {};
+
   const json = JSON.parse(await getText(api, headers));
   const url = json.download_url || json.url;
   if (!url) throw new Error('接口没返回下载地址');
-  const stamp = `${json.fver || ''}/${json.fize || ''}`;
+
+  let remote = null;
+  try { remote = await getRemoteInfo(url, headers); } catch (_) { remote = null; }
+  const now = new Date().toISOString();
   const dest = path.join(destDir, src.name);
-  if (meta[src.key] === stamp && fs.existsSync(dest)) {
-    return { key: src.key, name: src.name, ok: true, skipped: true, size: fs.statSync(dest).size };
+
+  // 版本标识：优先用对象存储的 ETag + 总大小；接口的 fver/fize 现在固定返回 0，不能拿来当版本号。
+  // 之前 stamp 写成 `${fver||''}/${fize||''}` = "/"，第一次同步后 meta 一直是 "/"，
+  // 之后每次都比对 "/" === "/" → 直接跳过，云文档改了也永远不更新（缓存停留在昨天的原因）。
+  let stamp = '';
+  if (remote && remote.etag) stamp = `etag:${remote.etag}:${remote.size || 0}`;
+  else if (Number(json.fver) > 0 && Number(json.fize) > 0) stamp = `ver:${json.fver}/${json.fize}`;
+
+  const prev = String(meta[src.key] || '').trim();
+  const prevValid = prev.startsWith('etag:') || prev.startsWith('ver:') || prev.startsWith('size:');
+  if (stamp && prevValid && prev === stamp && fs.existsSync(dest)) {
+    meta._checked[src.key] = now;
+    fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
+    const st = fs.statSync(dest);
+    return { key: src.key, name: src.name, ok: true, skipped: true, size: st.size, mtime: st.mtime.toISOString(), checkedAt: now };
   }
+
   const tmp = dest + '.part';
-  const size = await downloadFile(url, tmp, headers);
+  const got = await downloadFile(url, tmp, headers);
   fs.renameSync(tmp, dest);
-  meta[src.key] = stamp;
+  meta[src.key] = got.etag ? `etag:${got.etag}:${got.size}` : (stamp || `size:${got.size}`);
+  meta._checked[src.key] = now;
   fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2));
-  return { key: src.key, name: src.name, ok: true, size, mtime: new Date().toISOString() };
+  return { key: src.key, name: src.name, ok: true, size: got.size, mtime: now, checkedAt: now };
 }
 
 async function syncAll(destDir) {

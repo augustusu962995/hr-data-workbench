@@ -410,7 +410,11 @@ const useCloud = which => async () => {
   if (!r || !r.ok) { toast((r && r.error) || '云文档缓存不可用', true); return; }
   state.tbl.fileB = { path: r.path, name: (which === 'dd' ? 'DD站点信息表' : 'XX站点信息表') + '（自动同步）' };
   setFileLabel('tblFileB', state.tbl.fileB);
-  $('tblCloudHint').textContent = `缓存更新时间：${new Date(r.mtime).toLocaleString('zh-CN')}`;
+  const updatedText = new Date(r.mtime).toLocaleString('zh-CN');
+  const checkedText = r.checkedAt ? new Date(r.checkedAt).toLocaleString('zh-CN') : '';
+  $('tblCloudHint').textContent = checkedText && checkedText !== updatedText
+    ? `云端最近核对：${checkedText} · 文件更新：${updatedText}（云端未变化）`
+    : `云端最近核对：${checkedText || updatedText}`;
   toast('已使用云文档缓存，无需手动下载');
 };
 $('tblUseCloudXX').addEventListener('click', useCloud('xx'));
@@ -423,12 +427,15 @@ $('tblRefreshCloud').addEventListener('click', async () => {
   const results = r.results || [];
   const bits = results.map(x => `${x.name}：${x.ok ? (x.skipped ? '未变化' : '已更新') : '失败（' + (x.error || '网络异常') + '）'}`).join('；');
   const anyFail = results.some(x => !x.ok);
+  const nowText = new Date().toLocaleString('zh-CN');
+  const changed = results.filter(x => x.ok && !x.skipped).map(x => x.name);
+  $('tblCloudHint').textContent = `云端最近核对：${nowText}` + (changed.length ? ` · 已更新：${changed.join('、')}` : ' · 云端文件无变化');
   toast(bits || '云端刷新完成', anyFail);
 });
 if (window.appApi && appApi.onCloudSync) {
   appApi.onCloudSync(r => {
     const bits = (r.results || []).map(x => x.ok ? (x.skipped ? '' : x.name + ' 已更新') : x.name + ' 失败').filter(Boolean).join('；');
-    if (bits) $('tblCloudHint').textContent = '云端同步：' + bits;
+    if (bits) $('tblCloudHint').textContent = `云端最近核对：${new Date().toLocaleString('zh-CN')} · ` + bits;
   });
 }
 
