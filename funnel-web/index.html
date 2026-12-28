@@ -115,6 +115,8 @@ select.sel:focus{outline:none;background-color:#fff;box-shadow:0 0 0 3.5px rgba(
 .pill.up{background:var(--red-tint);color:var(--red-text)}
 .pill.down{background:var(--green-tint);color:var(--green-text)}
 .pill.warn{background:var(--amber-tint);color:var(--amber-text)}
+.pill.good{background:var(--green-tint);color:var(--green-text)}
+.pill.bad{background:var(--red-tint);color:var(--red-text)}
 
 .filter{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
 .chip{
@@ -306,7 +308,7 @@ input.cell:focus{border-color:rgba(0,113,227,.55);background:#fff;outline:none;b
 
     <div class="card">
       <div class="card-head"><h3>城市排行：入职率</h3><span class="muted" id="rankNote"></span></div>
-      <div class="sub">红色＝高于全盘平均，绿色＝低于平均；右侧 n 为到面人数。</div>
+      <div class="sub">绿色＝高于全盘平均，红色＝低于平均；右侧 n 为到面人数。</div>
       <div class="rank" id="rankList"></div>
     </div>
 
@@ -678,13 +680,14 @@ function renderRank(){
     const up=r.rate>=all.hireRate;
     const tag=r._unk?'<span class="pill warn" title="OCR 没认出城市名，已用 ? 占位">待核</span>'
                     :(r.arrive<30?'<span class="pill warn">小样本</span>':'');
-    const barColor=r._unk?'#c3c9d4':(up?'#d93843':'#0f9960');
+    // 入职率越高越好：高于平均用绿色，低于平均用红色
+    const barColor=r._unk?'#c3c9d4':(up?'#0f9960':'#d93843');
     return `<div class="rank-row"${r._unk?' style="opacity:.72"':''}>
       <div class="no">${i+1}</div>
       <div class="city">${esc(cityName(r))} ${tag}</div>
       <div class="org" style="background:${orgColor(r.org)}">${esc(r.org)}</div>
       <div class="mini"><i style="width:${clamp(r.rate/maxRate*100,2,100)}%;background:${barColor}"></i></div>
-      <div class="r" style="color:${r._unk?'var(--ink3)':(up?'#d93843':'#0f9960')}">${pct(r.rate)}</div>
+      <div class="r" style="color:${r._unk?'var(--ink3)':(up?'#0f9960':'#d93843')}">${pct(r.rate)}</div>
       <div class="n">n=${num(r.arrive)}</div>
     </div>`;
   }).join('');
@@ -717,8 +720,8 @@ function renderScatter(){
   for(let v=0; v<=xMax+0.001; v+=xStep){
     g+=`<text x="${x(v)}" y="${H-pb+18}" text-anchor="middle" font-size="10.5" fill="#8a929e">${v}</text>`;
   }
-  g+=`<line x1="${pl}" y1="${y(all.hireRate)}" x2="${W-pr}" y2="${y(all.hireRate)}" stroke="#d93843" stroke-dasharray="5 4" stroke-width="1.2"/>`;
-  g+=`<text x="${W-pr-4}" y="${y(all.hireRate)-6}" text-anchor="end" font-size="10.5" fill="#d93843">全盘 ${pct(all.hireRate)}</text>`;
+  g+=`<line x1="${pl}" y1="${y(all.hireRate)}" x2="${W-pr}" y2="${y(all.hireRate)}" stroke="#8a929e" stroke-dasharray="5 4" stroke-width="1.2"/>`;
+  g+=`<text x="${W-pr-4}" y="${y(all.hireRate)-6}" text-anchor="end" font-size="10.5" fill="#8a929e">全盘 ${pct(all.hireRate)}</text>`;
   g+=`<text x="${(pl+W-pr)/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8a929e">到面人数</text>`;
   rows.forEach(r=>{
     const rate=rowRate(r), hv=hireOf(r), rad=clamp(3.2+Math.sqrt(hv)*0.9,3.6,11);
@@ -1014,7 +1017,7 @@ function renderCompare(){
   $('#cmpKpis').innerHTML=[
     {lab:`${nameA} 入职率`,val:pct(A.hireRate),foot:`${num(A.hire)}/${num(A.arrive)} 人 · ${citiesA} 城`,cls:''},
     {lab:`${nameB} 入职率`,val:pct(B.hireRate),foot:`${num(B.hire)}/${num(B.arrive)} 人 · ${citiesB} 城`,cls:''},
-    {lab:'差值',val:pp(diff),foot: ratio?`${nameA} 是 ${nameB} 的 ${ratio.toFixed(2)} 倍`:'对照方入职率为 0',cls:diff>0?'up':(diff<0?'down':'')},
+    {lab:'差值',val:pp(diff),foot: ratio?`${nameA} 是 ${nameB} 的 ${ratio.toFixed(2)} 倍`:'对照方入职率为 0',cls:diff>0?'good':(diff<0?'bad':'')},
     {lab:'到面样本',val:`${num(A.arrive)} / ${num(B.arrive)}`,foot:`${nameA} / ${nameB}`,cls:''}
   ].map(c=>`<div class="kpi"><div class="lab"><span>${c.lab}</span>${c.cls?`<span class="pill ${c.cls}">${diff>0?'前者更高':'后者更高'}</span>`:''}</div><div class="val" style="font-size:22px">${c.val}</div><div class="foot">${c.foot}</div></div>`).join('');
 
@@ -1031,8 +1034,9 @@ function renderCompare(){
       let dTxt='—',color='var(--ink3)';
       if(m.d!=null&&!isNaN(m.d)){
         dTxt=m.unit==='pp'? (m.d>=0?'+':'')+m.d.toFixed(1)+'pp' : (m.d>0?'+':'')+m.d+(m.unit==='人'?' 人':(m.unit==='个'?' 个':''));
+        // 入职率越高越好（绿色）；其余规模类指标仅按正负标方向
         color = m.d>0?'var(--red)':(m.d<0?'var(--green)':'var(--ink3)');
-        if(m.k==='入职率') color = m.d>0?'var(--red)':(m.d<0?'var(--green)':'var(--ink3)');
+        if(m.k==='入职率') color = m.d>0?'var(--green)':(m.d<0?'var(--red)':'var(--ink3)');
       }
       return `<tr><td>${m.k}</td><td class="num">${m.a}</td><td class="num">${m.b}</td><td class="num" style="color:${color};font-weight:600">${dTxt}</td></tr>`;
     }).join('')+`</tbody>`;
@@ -1049,7 +1053,7 @@ function renderCompare(){
         return `<tr><td><b>${esc(s.c)}</b></td>
           <td class="num">${pct(s.a.rate)} <span class="muted">n=${s.a.arrive}</span></td>
           <td class="num">${pct(b.hireRate)} <span class="muted">n=${b.arrive}</span></td>
-          <td class="num" style="font-weight:600;color:${d>0?'var(--red)':(d<0?'var(--green)':'var(--ink3)')}">${(d>=0?'+':'')+(d*100).toFixed(1)}pp</td></tr>`;
+          <td class="num" style="font-weight:600;color:${d>0?'var(--green)':(d<0?'var(--red)':'var(--ink3)')}">${(d>=0?'+':'')+(d*100).toFixed(1)}pp</td></tr>`;
       }).join('')+'</tbody>';
   }
 
