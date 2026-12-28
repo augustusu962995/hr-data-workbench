@@ -1064,7 +1064,9 @@ function renderCompare(){
   };
   const la=cityStat(ra), lb=cityStat(rb);
   const MIN_N=30;   // 与城市排行的「小样本」口径一致：到面不足 30 人的行不参与最高/最低
-  const solidOf=(l)=>l.filter(x=>x.arrive>=MIN_N);
+  // 面单为 0 但原表入职人数不为 0 的行：两列互相矛盾（多为 OCR 没读出面单），也不能拿来评最高/最低
+  const isSuspect=(x)=>Number(x.offer)===0 && Number(x.hire)>0;
+  const solidOf=(l)=>l.filter(x=>x.arrive>=MIN_N && !isSuspect(x));
   const small = A.arrive<MIN_N || B.arrive<MIN_N;
   const lines=[];
   lines.push(`【结论】${curDS().label}${(state.cmpDim==='biz'||state.biz==='全部')?'':'（'+state.biz+'）'} · 按${state.cmpDim==='biz'?'业务线':'主体'}对比`);
@@ -1075,8 +1077,12 @@ function renderCompare(){
   const pushExtreme=(label,l)=>{
     if(!l.length) return;
     const solid=solidOf(l);
-    const smallCount=l.length-solid.length;
-    const smallTip=smallCount?`（另有 ${smallCount} 行到面不足 ${MIN_N} 人的小样本，波动大，未参与排序）`:'';
+    const smallCount=l.filter(x=>x.arrive<MIN_N).length;
+    const suspectCount=l.filter(x=>x.arrive>=MIN_N && isSuspect(x)).length;
+    const skipBits=[];
+    if(smallCount) skipBits.push(`${smallCount} 行到面不足 ${MIN_N} 人的小样本`);
+    if(suspectCount) skipBits.push(`${suspectCount} 行面单为 0 但原表入职人数不为 0 的待核行`);
+    const smallTip=skipBits.length?`（另有 ${skipBits.join('、')}，波动大或两列矛盾，未参与排序）`:'';
     if(!solid.length){ lines.push(`${label}内各行到面均不足 ${MIN_N} 人，样本太小，暂不评最高/最低。`); return; }
     const b=solid[0], w=solid[solid.length-1];
     lines.push(`${label}内最高：${b.city} ${pct(b.rate)}（n=${b.arrive}）；最低：${w.city} ${pct(w.rate)}（n=${w.arrive}）${smallTip}。`);
