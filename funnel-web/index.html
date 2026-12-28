@@ -1070,8 +1070,11 @@ function renderCompare(){
   const small = A.arrive<MIN_N || B.arrive<MIN_N;
   const lines=[];
   lines.push(`【结论】${curDS().label}${(state.cmpDim==='biz'||state.biz==='全部')?'':'（'+state.biz+'）'} · 按${state.cmpDim==='biz'?'业务线':'主体'}对比`);
-  lines.push(`${nameA}（${citiesA} 城 · ${ra.length} 行）：到面 ${num(A.arrive)} 人、入职 ${num(A.hire)} 人，入职率 ${pct(A.hireRate)}。`);
-  lines.push(`${nameB}（${citiesB} 城 · ${rb.length} 行）：到面 ${num(B.arrive)} 人、入职 ${num(B.hire)} 人，入职率 ${pct(B.hireRate)}。`);
+  const hireText=(agg)=>agg.hasOffer
+    ? `入职跑单 ${num(agg.hire)} 人（原表入职 ${num(agg.hireCol)} 人）`
+    : `入职 ${num(agg.hire)} 人`;
+  lines.push(`${nameA}（${citiesA} 城 · ${ra.length} 行）：到面 ${num(A.arrive)} 人、${hireText(A)}，入职率 ${pct(A.hireRate)}。`);
+  lines.push(`${nameB}（${citiesB} 城 · ${rb.length} 行）：到面 ${num(B.arrive)} 人、${hireText(B)}，入职率 ${pct(B.hireRate)}。`);
   lines.push(`差值：${nameA}${diff>=0?'高':'低'} ${Math.abs(diff*100).toFixed(1)} 个百分点`+
     (ratio?`（约为${nameB}的 ${ratio.toFixed(2)} 倍）`:'')+'。');
   const pushExtreme=(label,l)=>{
@@ -1097,6 +1100,7 @@ function renderCompare(){
   if(small){
     lines.push(`注意：${A.arrive<30?nameA:''}${A.arrive<30&&B.arrive<30?'、':''}${B.arrive<30?nameB:''}到面不足 30 人，比例极易被个别人选带偏，建议先补样本再下结论。`);
   }
+  lines.push(`口径：入职率＝入职跑单（面单）÷到面。`);
   lines.push(`样本：${nameA} ${num(A.arrive)} 人、${nameB} ${num(B.arrive)} 人，合计 ${num(A.arrive + B.arrive)} 人。`);
   $('#conclusion').textContent=lines.join('\n');
 }
