@@ -1063,22 +1063,26 @@ function renderCompare(){
     return list;
   };
   const la=cityStat(ra), lb=cityStat(rb);
-  const bestOf=(l)=>l[0], worstOf=(l)=>l[l.length-1];
-  const small = A.arrive<30 || B.arrive<30;
+  const MIN_N=30;   // 与城市排行的「小样本」口径一致：到面不足 30 人的行不参与最高/最低
+  const solidOf=(l)=>l.filter(x=>x.arrive>=MIN_N);
+  const small = A.arrive<MIN_N || B.arrive<MIN_N;
   const lines=[];
   lines.push(`【结论】${curDS().label}${(state.cmpDim==='biz'||state.biz==='全部')?'':'（'+state.biz+'）'} · 按${state.cmpDim==='biz'?'业务线':'主体'}对比`);
   lines.push(`${nameA}（${citiesA} 城 · ${ra.length} 行）：到面 ${num(A.arrive)} 人、入职 ${num(A.hire)} 人，入职率 ${pct(A.hireRate)}。`);
   lines.push(`${nameB}（${citiesB} 城 · ${rb.length} 行）：到面 ${num(B.arrive)} 人、入职 ${num(B.hire)} 人，入职率 ${pct(B.hireRate)}。`);
   lines.push(`差值：${nameA}${diff>=0?'高':'低'} ${Math.abs(diff*100).toFixed(1)} 个百分点`+
     (ratio?`（约为${nameB}的 ${ratio.toFixed(2)} 倍）`:'')+'。');
-  if(la.length){
-    const b=bestOf(la), w=worstOf(la);
-    lines.push(`${nameA}内最高：${b.city} ${pct(b.rate)}（n=${b.arrive}${b.arrive<30?'，样本小':''}）；最低：${w.city} ${pct(w.rate)}（n=${w.arrive}${w.arrive<30?'，样本小':''}）。`);
-  }
-  if(lb.length){
-    const b=bestOf(lb), w=worstOf(lb);
-    lines.push(`${nameB}内最高：${b.city} ${pct(b.rate)}（n=${b.arrive}${b.arrive<30?'，样本小':''}）；最低：${w.city} ${pct(w.rate)}（n=${w.arrive}${w.arrive<30?'，样本小':''}）。`);
-  }
+  const pushExtreme=(label,l)=>{
+    if(!l.length) return;
+    const solid=solidOf(l);
+    const smallCount=l.length-solid.length;
+    const smallTip=smallCount?`（另有 ${smallCount} 行到面不足 ${MIN_N} 人的小样本，波动大，未参与排序）`:'';
+    if(!solid.length){ lines.push(`${label}内各行到面均不足 ${MIN_N} 人，样本太小，暂不评最高/最低。`); return; }
+    const b=solid[0], w=solid[solid.length-1];
+    lines.push(`${label}内最高：${b.city} ${pct(b.rate)}（n=${b.arrive}）；最低：${w.city} ${pct(w.rate)}（n=${w.arrive}）${smallTip}。`);
+  };
+  pushExtreme(nameA, la);
+  pushExtreme(nameB, lb);
   if(shared.length){
     const wins=shared.filter(s=>s.a.rate>agg(s.b).hireRate).length;
     lines.push(`同城对照：${shared.length} 个重合城市中${nameA}赢 ${wins} 个，占比 ${pct(wins/shared.length,0)}。`);
